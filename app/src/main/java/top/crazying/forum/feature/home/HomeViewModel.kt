@@ -3,6 +3,7 @@ package top.crazying.forum.feature.home
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
 import top.crazying.forum.core.mvi.MviViewModel
+import top.crazying.forum.data.repository.GuildLoadException
 import top.crazying.forum.data.repository.GuildRepository
 
 class HomeViewModel(
@@ -21,17 +22,18 @@ class HomeViewModel(
 
     private fun load() {
         if (currentState.isLoading) return
-        setState { copy(isLoading = true, errorMessage = null) }
+        setState { copy(isLoading = true, error = null) }
         viewModelScope.launch {
             repository.fetchGuilds()
                 .onSuccess { guilds ->
                     setState { copy(isLoading = false, guilds = guilds) }
                 }
                 .onFailure { error ->
+                    val kind = if (error is GuildLoadException) HomeError.Server else HomeError.Network
                     setState {
-                        copy(isLoading = false, errorMessage = error.message ?: "未知错误")
+                        copy(isLoading = false, error = kind)
                     }
-                    emitEffect(HomeEffect.ShowMessage("加载失败，请稍后重试"))
+                    emitEffect(HomeEffect.ShowMessage(HomeMessage.LoadFailed))
                 }
         }
     }

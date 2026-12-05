@@ -27,20 +27,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.toColorInt
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import top.crazying.forum.ForumApplication
 import top.crazying.forum.R
+import top.crazying.forum.core.ui.LocalAppContainer
 import top.crazying.forum.core.ui.components.YjButton
 import top.crazying.forum.core.ui.components.YjCard
 import top.crazying.forum.core.ui.components.YjSpinner
 import top.crazying.forum.core.ui.components.YjText
 import top.crazying.forum.core.ui.components.YjTextButton
 import top.crazying.forum.core.ui.components.YjToast
+import top.crazying.forum.core.ui.components.YjToastMessage
 import top.crazying.forum.core.ui.components.YjTopBar
 import top.crazying.forum.core.ui.theme.YjDesign
 import top.crazying.forum.core.ui.theme.YjTheme
@@ -48,31 +49,38 @@ import top.crazying.forum.domain.model.Guild
 
 @Composable
 fun HomeRoute() {
-    val context = LocalContext.current
-    val container = (context.applicationContext as ForumApplication).container
+    val container = LocalAppContainer.current
     val viewModel: HomeViewModel = viewModel(
         factory = remember(container) { HomeViewModelFactory(container.guildRepository) },
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var toastMessage by remember { mutableStateOf<String?>(null) }
+
+    var toast by remember { mutableStateOf<YjToastMessage?>(null) }
+    var toastId by remember { mutableStateOf(0L) }
+    val loadFailedText = stringResource(R.string.home_toast_load_failed)
 
     LaunchedEffect(viewModel) {
         viewModel.effect.collect { effect ->
             when (effect) {
-                is HomeEffect.ShowMessage -> toastMessage = effect.message
+                is HomeEffect.ShowMessage -> {
+                    toastId += 1
+                    val text = when (effect.message) {
+                        HomeMessage.LoadFailed -> loadFailedText
+                    }
+                    toast = YjToastMessage(id = toastId, text = text)
+                }
             }
         }
     }
 
+    val onRefresh = remember(viewModel) { { viewModel.onIntent(HomeIntent.Refresh) } }
+    val onRetry = remember(viewModel) { { viewModel.onIntent(HomeIntent.Load) } }
+
     Box(modifier = Modifier.fillMaxSize()) {
-        HomeScreen(
-            state = state,
-            onRefresh = { viewModel.onIntent(HomeIntent.Refresh) },
-            onRetry = { viewModel.onIntent(HomeIntent.Load) },
-        )
+        HomeScreen(state = state, onRefresh = onRefresh, onRetry = onRetry)
         YjToast(
-            message = toastMessage,
-            onDismiss = { toastMessage = null },
+            message = toast,
+            onDismiss = { toast = null },
             modifier = Modifier.align(Alignment.BottomCenter),
         )
     }
@@ -112,14 +120,17 @@ fun HomeScreen(
                     .fillMaxWidth()
                     .weight(1f),
             ) {
-                val errorMessage = state.errorMessage
+                val error = state.error
                 when {
                     state.isLoading && state.guilds.isEmpty() -> {
-                        YjSpinner(modifier = Modifier.align(Alignment.Center))
+                        YjSpinner(
+                            contentDescription = stringResource(R.string.home_loading),
+                            modifier = Modifier.align(Alignment.Center),
+                        )
                     }
 
-                    errorMessage != null && state.guilds.isEmpty() -> {
-                        ErrorContent(message = errorMessage, onRetry = onRetry)
+                    error != null && state.guilds.isEmpty() -> {
+                        ErrorContent(error = error, onRetry = onRetry)
                     }
 
                     state.guilds.isEmpty() -> {
@@ -138,13 +149,33 @@ fun HomeScreen(
 }
 
 @Composable
+private fun ErrorContent(error: HomeError, onRetry: () -> Unit) {
+    val message = when (error) {
+        HomeError.Network -> stringResource(R.string.home_error_network)
+        HomeError.Server -> stringResource(R.string.home_error_server)
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        YjText(text = message, color = YjDesign.colors.danger)
+        Spacer(Modifier.height(12.dp))
+        YjButton(text = stringResource(R.string.home_retry), onClick = onRetry)
+    }
+}
+
+@Composable
 private fun GuildList(guilds: List<Guild>) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        items(guilds, key = { it.id }) { guild ->
+        items(guilds, key = { it.slug }) { guild ->
             GuildCard(guild = guild)
         }
     }
@@ -154,7 +185,7 @@ private fun GuildList(guilds: List<Guild>) {
 private fun GuildCard(guild: Guild) {
     val colors = YjDesign.colors
     val accent = remember(guild.themeColor) {
-        runCatching { Color(android.graphics.Color.parseColor(guild.themeColor)) }.getOrNull()
+        runCatching { Color(guild.themeColor.toColorInt()) }.getOrNull()
     } ?: colors.primary
 
     YjCard(modifier = Modifier.fillMaxWidth()) {
@@ -187,24 +218,6 @@ private fun GuildCard(guild: Guild) {
             color = colors.textSecondary,
             maxLines = 1,
         )
-    }
-}
-
-@Composable
-private fun ErrorContent(message: String, onRetry: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        YjText(
-            text = stringResource(R.string.home_error, message),
-            color = YjDesign.colors.danger,
-        )
-        Spacer(Modifier.height(12.dp))
-        YjButton(text = stringResource(R.string.home_retry), onClick = onRetry)
     }
 }
 

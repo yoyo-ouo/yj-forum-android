@@ -18,7 +18,7 @@
 - `theme/Theme.kt`：`YjColors`（亮/暗）、`YjTypography`、`YjShapes`，通过 `CompositionLocal` 下发，`YjDesign` 统一访问，`YjTheme` 包裹应用。
 - `components/YjComponents.kt`：`YjText`（BasicText 封装）、`YjButton`、`YjTextButton`、`YjCard`、`YjTopBar`、`YjSpinner`（Canvas 自绘）、`YjToast`。
 - 交互反馈自实现：`MutableInteractionSource` + `collectIsPressedAsState`，不使用 ripple。
-- 色板基线（WCAG）：日间 `textSecondary=#5A7573`、`primary=#557C79`；夜间 `textSecondary=#B4CCD3`、`primary=#9FC9C5`。
+- 色板基线（实测 WCAG）：日间 `textSecondary=#4E6B68`（≥4.5）、`primary=#3F5F5C`（对背景 ≥6.5）；夜间 `textSecondary=#B4CCD3`、`primary=#9FC9C5`（≥9）。
 
 ## 分层与数据流
 
@@ -50,7 +50,7 @@ feature/home/      HomeContract + HomeViewModel + HomeScreen
 1. **自研 UI**：不引入 material / material3，避免设计语言绑定；组件全部基于 Compose Foundation。
 2. **手写 DI**：Hilt 2.61 的处理器尚不支持 Kotlin 2.5 元数据（最大 2.4）；用 `AppContainer` + ViewModel 工厂替代，保持最新 Kotlin。
 3. **单模块起步**：先保证构建与 CI 稳定，后续再按 feature 拆模块。
-4. **错误码优先**：服务端 `/downloads/*` 已返回稳定 `code`，客户端不匹配中文 message。
+4. **错误码优先**：`/downloads/*` 与 `/guilds` 均返回稳定 `code`/`message`；仓库层把 `success=false` 转为 `GuildLoadException`，UI 映射为 `HomeError` 枚举并用本地文案展示，不暴露异常原文。
 5. **零 PoW 通道**：移动端不自算 ALTCHA；后续接入 `/captcha/app/*`，失败回退由服务端下发开关决定。
 6. **更新链路**：更新检查走站点 `/ov2/api/downloads/check`，不直连 GitHub。
 7. **包名与签名**：沿用 `top.crazying.forum` 与现有 keystore；debug 变体后缀 `.debug`。
@@ -59,10 +59,10 @@ feature/home/      HomeContract + HomeViewModel + HomeScreen
 ## 待完善
 
 - 导航（多页面）与 Tab 壳层；分页加载与下拉刷新。
-- 登录态（HttpOnly Cookie）在原生 HTTP 客户端的持久化。
+- 登录态（HttpOnly Cookie）在原生 HTTP 客户端的持久化（已关闭备份与换机迁移，避免会话被带走）。
 - 写接口的同源 `Origin`/`Referer` 与 CSRF 约定。
 - 离线缓存（Room）与图片加载（Coil）。
-- UI 测试（Compose Test）与模拟器冒烟。
+- Compose UI 测试（androidTest）与模拟器冒烟纳入 CI。
 
 ## 构建与发布
 

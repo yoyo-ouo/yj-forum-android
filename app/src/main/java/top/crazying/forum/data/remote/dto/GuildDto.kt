@@ -8,18 +8,19 @@ import top.crazying.forum.domain.model.Guild
 data class GuildsResponse(
     val guilds: List<GuildDto> = emptyList(),
     val success: Boolean = true,
+    val code: String? = null,
+    val message: String? = null,
 )
 
 @Serializable
 data class GuildDto(
-    val id: Long = 0,
+    val id: Long,
     val uuid: String = "",
-    val slug: String = "",
-    val name: String = "",
+    val slug: String,
+    val name: String,
     val intro: String = "",
-    @SerialName("theme_color") val themeColor: String = "#6A8C89",
+    @SerialName("theme_color") val themeColor: String = "#3F5F5C",
     @SerialName("member_count") val memberCount: Int = 0,
-    @SerialName("has_logo") val hasLogo: Boolean = false,
 )
 
 fun GuildDto.toDomain(): Guild = Guild(

@@ -1,4 +1,4 @@
-package top.crazying.forum.feature.home
+package top.crazying.forum.testutil
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi

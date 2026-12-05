@@ -18,5 +18,3 @@
     kotlinx.serialization.KSerializer serializer(...);
 }
 
-# Hilt
--keep class dagger.hilt.** { *; }

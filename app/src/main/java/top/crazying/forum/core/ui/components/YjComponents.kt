@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,12 +33,23 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import top.crazying.forum.core.ui.theme.YjDesign
+
+/** Toast 消息带自增 id，使相同文案连发时也能重新计时。 */
+data class YjToastMessage(val id: Long, val text: String)
 
 @Composable
 fun YjText(
@@ -75,12 +87,14 @@ fun YjButton(
 
     Box(
         modifier = modifier
+            .heightIn(min = 48.dp)
             .clip(YjDesign.shapes.button)
             .background(background)
             .clickable(
                 enabled = enabled,
                 interactionSource = interaction,
                 indication = null,
+                role = Role.Button,
                 onClick = onClick,
             )
             .padding(horizontal = 18.dp, vertical = 10.dp),
@@ -108,12 +122,14 @@ fun YjTextButton(
 
     Box(
         modifier = modifier
+            .heightIn(min = 48.dp)
             .clip(YjDesign.shapes.pill)
             .background(if (pressed && enabled) colors.primarySoft else Color.Transparent)
             .clickable(
                 enabled = enabled,
                 interactionSource = interaction,
                 indication = null,
+                role = Role.Button,
                 onClick = onClick,
             )
             .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -160,7 +176,9 @@ fun YjTopBar(
     ) {
         YjText(
             text = title,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .semantics { heading() },
             style = YjDesign.typography.title,
             maxLines = 1,
         )
@@ -171,6 +189,7 @@ fun YjTopBar(
 @Composable
 fun YjSpinner(
     modifier: Modifier = Modifier,
+    contentDescription: String? = null,
     size: Dp = 28.dp,
     strokeWidth: Dp = 3.dp,
 ) {
@@ -183,7 +202,18 @@ fun YjSpinner(
         label = "yj-spinner-angle",
     )
 
-    Canvas(modifier = modifier.size(size)) {
+    val semanticsModifier = Modifier.semantics {
+        progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
+        if (contentDescription != null) {
+            this.contentDescription = contentDescription
+        }
+    }
+
+    Canvas(
+        modifier = modifier
+            .size(size)
+            .then(semanticsModifier),
+    ) {
         drawArc(
             color = color,
             startAngle = angle,
@@ -196,13 +226,13 @@ fun YjSpinner(
 
 @Composable
 fun YjToast(
-    message: String?,
+    message: YjToastMessage?,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (message == null) return
 
-    LaunchedEffect(message) {
+    LaunchedEffect(message.id) {
         delay(2200)
         onDismiss()
     }
@@ -211,7 +241,8 @@ fun YjToast(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 24.dp, vertical = 20.dp),
+            .padding(horizontal = 24.dp, vertical = 20.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
         contentAlignment = Alignment.BottomCenter,
     ) {
         Box(
@@ -221,7 +252,7 @@ fun YjToast(
                 .padding(horizontal = 18.dp, vertical = 10.dp),
         ) {
             YjText(
-                text = message,
+                text = message.text,
                 style = YjDesign.typography.caption,
                 color = YjDesign.colors.textPrimary,
                 maxLines = 2,

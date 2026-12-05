@@ -48,7 +48,7 @@
 - **签名**：由维护者本地 keystore 管理，仓库内**不含**任何密钥或证书。
 - **发布**：一个版本一个 GitHub Release，tag 只用版本号；安装包作为该 Release 的附件（`.apk`）。
 - **版本起点**：从 **v3.0.0**（versionCode 30000）开始——旧版 2.1.0 的 versionCode 是 21000，从 v1.0.0 起会导致 Android 拒绝降级安装。
-- **数据源**：论坛站点的下载页与客户端更新检查均读取本仓库的 Releases。
+- **数据源**：论坛站点的下载页与客户端更新检查都由**服务端**读取本仓库的 Releases（客户端只调站点接口，不直连 GitHub）。
 
 ## 构建
 
@@ -73,9 +73,9 @@ export ANDROID_HOME=/path/to/Android/Sdk
 | 工作流 | 触发 | 内容 |
 | --- | --- | --- |
 | `ci.yml` | push main / PR / 手动 | 单元测试 → Lint → 构建 debug APK，上传产物与报告 |
-| `release.yml` | push `v*` tag / 手动 | 校验 versionCode ≥ 21001 → 签名构建 release APK → 创建 GitHub Release |
+| `release.yml` | push `v*` tag / 手动 | 校验 tag 与 versionCode ≥ 21001 → 单测 + lintRelease → 签名构建 → `apksigner` 验签 + `aapt2` 校验版本 → 创建 GitHub Release |
 
-发布流程：打附注 tag（`v3.0.0`）并推送；Release 正文优先取 tag 注解。仓库 Secrets 需配置 `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`。
+发布流程：打附注 tag（`v3.0.0`）并推送；Release 正文优先取 tag 注解。仓库 Secrets 需配置 `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`。预发布 tag（`-beta`/`-rc`）的 versionCode 会比同名正式版小 1，保证正式版能覆盖升级。
 
 ## 许可
 

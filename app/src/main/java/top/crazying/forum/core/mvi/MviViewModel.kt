@@ -1,15 +1,14 @@
 package top.crazying.forum.core.mvi
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 
 /**
  * MVI 基类：单向数据流 [Intent] -> [State] + 一次性 [Effect]。
@@ -24,8 +23,11 @@ abstract class MviViewModel<S : UiState, I : UiIntent, E : UiEffect>(
     private val _state = MutableStateFlow(initialState)
     val state: StateFlow<S> = _state.asStateFlow()
 
-    private val _effect = Channel<E>(Channel.BUFFERED)
-    val effect: Flow<E> = _effect.receiveAsFlow()
+    private val _effect = MutableSharedFlow<E>(
+        extraBufferCapacity = 8,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+    val effect: SharedFlow<E> = _effect.asSharedFlow()
 
     protected val currentState: S get() = _state.value
 
@@ -34,7 +36,7 @@ abstract class MviViewModel<S : UiState, I : UiIntent, E : UiEffect>(
     }
 
     protected fun emitEffect(effect: E) {
-        viewModelScope.launch { _effect.send(effect) }
+        _effect.tryEmit(effect)
     }
 
     abstract fun onIntent(intent: I)

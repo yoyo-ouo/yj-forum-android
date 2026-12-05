@@ -8,8 +8,17 @@ import top.crazying.forum.domain.model.Guild
 data class HomeUiState(
     val isLoading: Boolean = false,
     val guilds: List<Guild> = emptyList(),
-    val errorMessage: String? = null,
+    val error: HomeError? = null,
 ) : UiState
+
+sealed interface HomeError {
+    data object Network : HomeError
+    data object Server : HomeError
+}
+
+sealed interface HomeMessage {
+    data object LoadFailed : HomeMessage
+}
 
 sealed interface HomeIntent : UiIntent {
     data object Load : HomeIntent
@@ -17,5 +26,5 @@ sealed interface HomeIntent : UiIntent {
 }
 
 sealed interface HomeEffect : UiEffect {
-    data class ShowMessage(val message: String) : HomeEffect
+    data class ShowMessage(val message: HomeMessage) : HomeEffect
 }

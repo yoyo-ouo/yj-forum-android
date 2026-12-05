@@ -9,8 +9,10 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import top.crazying.forum.data.repository.GuildLoadException
 import top.crazying.forum.data.repository.GuildRepository
 import top.crazying.forum.domain.model.Guild
+import top.crazying.forum.testutil.MainDispatcherRule
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModelTest {
@@ -27,19 +29,31 @@ class HomeViewModelTest {
 
         assertFalse(viewModel.state.value.isLoading)
         assertEquals(listOf("河海会馆"), viewModel.state.value.guilds.map { it.name })
-        assertNull(viewModel.state.value.errorMessage)
+        assertNull(viewModel.state.value.error)
     }
 
     @Test
-    fun `load failure exposes error message`() = runTest(mainDispatcherRule.testDispatcher) {
-        val repository = FakeGuildRepository(Result.failure(IllegalStateException("网络错误")))
+    fun `load failure exposes network error`() = runTest(mainDispatcherRule.testDispatcher) {
+        val repository = FakeGuildRepository(Result.failure(IllegalStateException("boom")))
 
         val viewModel = HomeViewModel(repository)
         advanceUntilIdle()
 
         assertFalse(viewModel.state.value.isLoading)
         assertTrue(viewModel.state.value.guilds.isEmpty())
-        assertEquals("网络错误", viewModel.state.value.errorMessage)
+        assertEquals(HomeError.Network, viewModel.state.value.error)
+    }
+
+    @Test
+    fun `server failure exposes server error`() = runTest(mainDispatcherRule.testDispatcher) {
+        val repository = FakeGuildRepository(
+            Result.failure(GuildLoadException(code = "GUILD_ERROR", message = "查询失败")),
+        )
+
+        val viewModel = HomeViewModel(repository)
+        advanceUntilIdle()
+
+        assertEquals(HomeError.Server, viewModel.state.value.error)
     }
 
     @Test
@@ -53,6 +67,19 @@ class HomeViewModelTest {
 
         assertEquals(2, repository.calls)
         assertEquals(1, viewModel.state.value.guilds.size)
+    }
+
+    @Test
+    fun `concurrent refresh is ignored while loading`() = runTest(mainDispatcherRule.testDispatcher) {
+        val repository = FakeGuildRepository(Result.success(listOf(sampleGuild)))
+        val viewModel = HomeViewModel(repository)
+        advanceUntilIdle()
+
+        viewModel.onIntent(HomeIntent.Refresh)
+        viewModel.onIntent(HomeIntent.Refresh)
+        advanceUntilIdle()
+
+        assertEquals(2, repository.calls)
     }
 
     private companion object {

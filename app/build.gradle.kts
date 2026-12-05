@@ -5,13 +5,15 @@ plugins {
 }
 
 /** 版本号唯一真相源：appVersionName（CI 用 -P 覆盖）；versionCode 未指定时按 major*10000+minor*100+patch 派生。 */
-val appVersionName: String = providers.gradleProperty("appVersionName").getOrElse("3.0.0")
-val derivedVersionCode: Int = appVersionName.substringBefore("-").split(".").let { parts ->
+val appVersionName: String = providers.gradleProperty("appVersionName").get()
+val baseVersionCode: Int = appVersionName.substringBefore("-").split(".").let { parts ->
     val major = parts.getOrNull(0)?.toIntOrNull() ?: 0
     val minor = parts.getOrNull(1)?.toIntOrNull() ?: 0
     val patch = parts.getOrNull(2)?.toIntOrNull() ?: 0
     major * 10000 + minor * 100 + patch
 }
+// 预发布版 versionCode 比同名的正式版小 1，保证正式版能覆盖升级；多 beta 需 CI 显式传 -PappVersionCode。
+val derivedVersionCode: Int = if (appVersionName.contains("-")) baseVersionCode - 1 else baseVersionCode
 val appVersionCode: Int = providers.gradleProperty("appVersionCode")
     .map(String::toInt)
     .getOrElse(derivedVersionCode)
@@ -36,7 +38,6 @@ android {
         versionName = appVersionName
 
         vectorDrawables { useSupportLibrary = true }
-        manifestPlaceholders["usesCleartextTraffic"] = "false"
     }
 
     signingConfigs {
@@ -55,7 +56,6 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
-            manifestPlaceholders["usesCleartextTraffic"] = "true"
             buildConfigField("String", "API_BASE_URL", "\"$debugApiBaseUrl\"")
         }
         release {

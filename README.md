@@ -5,21 +5,42 @@
 ## 现状
 
 旧版客户端（Capacitor + Kotlin 原生桥，v2.1.0）已停止维护，源码与发布产物已从主项目中剥离。
-本仓库用于承载**全新客户端**，目前只有目录骨架，尚无可用构建。
+本仓库正在搭建**基于 Kotlin + Jetpack Compose + MVI 的新客户端**，已具备可构建的工程骨架与 CI。
 
 > 旧版源码仍可通过主仓库（`yoyo-ouo/yj-forum-ouo`）的 `Android-V2.1.0` 等 tag 找回，仅供查阅。
+
+## 技术栈
+
+| 层 | 选型 |
+| --- | --- |
+| 语言 / UI | Kotlin 2.5、Jetpack Compose **Foundation + 自研设计系统**（不依赖 material/material3） |
+| 架构 | MVI（`UiState` / `UiIntent` / `UiEffect` + `MviViewModel` 基类） |
+| 依赖注入 | 手写 `AppContainer`（无 DI 框架，避免注解处理器与 Kotlin 2.5 的兼容问题） |
+| 网络 | Retrofit 3 + OkHttp 5 + kotlinx.serialization |
+| 构建 | AGP 9.5.3、Gradle 9.9.3、Kotlin 2.5.0、JDK 21，版本目录 `gradle/libs.versions.toml` |
+| 最低版本 | minSdk 24 / targetSdk 37 / compileSdk 37.2 |
 
 ## 目录规划
 
 ```
 .
-├─ app/          Android 原生工程（Gradle / Kotlin）
-├─ web/          客户端内嵌的 Web 业务层（TSX / 前端资源）
-├─ docs/         架构、构建与发布说明
-└─ README.md
+├─ app/                       单模块 Android 工程
+│  ├─ build.gradle.kts       签名、版本、构建类型（debug / release）
+│  └─ src/main/java/top/crazying/forum/
+│     ├─ core/mvi/            MVI 契约与 ViewModel 基类
+│     ├─ core/ui/theme/       自研设计系统（颜色 / 排版 / 形状）
+│     ├─ core/ui/components/  自研 Compose 组件（Text / Button / Card / TopBar / Spinner / Toast）
+│     ├─ data/                Retrofit API、DTO、Repository
+│     ├─ di/                  AppContainer（手写依赖注入）
+│     ├─ domain/model/        领域模型
+│     └─ feature/home/        首页示例（会馆列表）
+├─ gradle/libs.versions.toml  依赖版本目录
+├─ gradle/wrapper/            Gradle Wrapper（9.9.3）
+├─ .github/workflows/         CI 与 tag 发布
+└─ docs/                      架构说明
 ```
 
-目录会在开工时按实际技术选型补齐，当前不承诺具体结构。
+后续按功能拆模块（`:core:designsystem`、`:feature:*` 等），当前保持单模块以降低起步成本。
 
 ## 约定
 
@@ -31,7 +52,30 @@
 
 ## 构建
 
-技术选型确定后补充。
+```bash
+# 环境：JDK 21 + Android SDK（platforms;android-37.2 / build-tools;37.0.0）
+export JAVA_HOME=/path/to/jdk-21
+export ANDROID_HOME=/path/to/Android/Sdk
+
+./gradlew assembleDebug          # 调试包：app/build/outputs/apk/debug/
+./gradlew testDebugUnitTest      # 单元测试
+./gradlew lintDebug              # Lint
+./gradlew assembleRelease        # 发布包（需签名环境变量，见下）
+```
+
+- 调试包默认使用 `http://10.0.2.2:8090/ov2/api/`（模拟器访问宿主机后端），可用 `-PapiBaseUrl=http://127.0.0.1:8091/ov2/api/` 覆盖（配合 `adb reverse tcp:8091 tcp:8090`）；release 固定 `https://www.yjlt.top/ov2/api/`。
+- `local.properties` 写 `sdk.dir`（已 gitignore）。
+- 发布签名从环境变量读取：`ANDROID_KEYSTORE_PATH` / `ANDROID_KEYSTORE_PASSWORD` / `ANDROID_KEY_ALIAS` / `ANDROID_KEY_PASSWORD`；未配置时生成未签名包。
+- 版本号唯一真相源是 `gradle.properties` 的 `appVersionName`，`versionCode` 自动按 `major*10000+minor*100+patch` 派生，CI 用 `-PappVersionName` 覆盖。
+
+## 持续集成
+
+| 工作流 | 触发 | 内容 |
+| --- | --- | --- |
+| `ci.yml` | push main / PR / 手动 | 单元测试 → Lint → 构建 debug APK，上传产物与报告 |
+| `release.yml` | push `v*` tag / 手动 | 校验 versionCode ≥ 21001 → 签名构建 release APK → 创建 GitHub Release |
+
+发布流程：打附注 tag（`v3.0.0`）并推送；Release 正文优先取 tag 注解。仓库 Secrets 需配置 `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`。
 
 ## 许可
 

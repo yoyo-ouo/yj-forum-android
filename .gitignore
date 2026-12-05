@@ -11,6 +11,11 @@ local.properties
 *.apk
 *.aab
 *.ap_
+.kotlin/
+captures/
+.externalNativeBuild/
+.cxx/
+*.iml
 
 # Node / 前端
 node_modules/

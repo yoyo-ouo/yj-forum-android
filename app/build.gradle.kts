@@ -22,6 +22,9 @@ val appVersionCode: Int = providers.gradleProperty("appVersionCode")
 val debugApiBaseUrl: String = providers.gradleProperty("apiBaseUrl")
     .getOrElse("http://10.0.2.2:8090/ov2/api/")
 
+/** APP 零 PoW 通道密钥（与服务端 ALTCHA_APP_SECRET 一致；本地用 -PaltchaAppSecret 注入）。 */
+val altchaAppSecret: String = providers.gradleProperty("altchaAppSecret").getOrElse("")
+
 android {
     namespace = "top.crazying.forum"
     compileSdk {
@@ -58,12 +61,14 @@ android {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
             buildConfigField("String", "API_BASE_URL", "\"$debugApiBaseUrl\"")
+            buildConfigField("String", "ALTCHA_APP_SECRET", "\"$altchaAppSecret\"")
         }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             buildConfigField("String", "API_BASE_URL", "\"https://www.yjlt.top/ov2/api/\"")
+            buildConfigField("String", "ALTCHA_APP_SECRET", "\"$altchaAppSecret\"")
             signingConfig = signingConfigs.findByName("release")
         }
     }
@@ -106,6 +111,12 @@ dependencies {
     implementation(libs.compose.foundation)
     implementation(libs.compose.animation.core)
     debugImplementation(libs.compose.ui.tooling)
+
+    implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.datastore.preferences)
+    implementation(libs.coil.compose)
+    implementation(libs.coil.network.okhttp)
+    implementation(libs.jsoup)
 
     implementation(libs.retrofit)
     implementation(libs.retrofit.serialization)

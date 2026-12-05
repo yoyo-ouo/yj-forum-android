@@ -1,11 +1,11 @@
 # yj-forum-android
 
-论坛（yjlt）安卓客户端 —— **源码与发布合一仓库**，当前处于重构起步阶段。
+论坛（yjlt）安卓客户端 —— **源码与发布合一仓库**，基于 Kotlin + Jetpack Compose 的新客户端。
 
 ## 现状
 
 旧版客户端（Capacitor + Kotlin 原生桥，v2.1.0）已停止维护，源码与发布产物已从主项目中剥离。
-本仓库正在搭建**基于 Kotlin + Jetpack Compose + MVI 的新客户端**，已具备可构建的工程骨架与 CI。
+当前新客户端已落地：授权门与条款阅读、强制登录门（登录/注册/找回密码、零 PoW）、帖子（推荐随机流、会馆分区、期刊/文章子页、举报、功能导航）、会馆（列表/详情/加入申请/审核进度）、期刊（列表/详情/目录/原生富文本/静态引用卡）、个人中心（签到/统计）、设置（账户资料/主题/关于/退出）与更新检查/APK 下载安装。
 
 > 旧版源码仍可通过主仓库（`yoyo-ouo/yj-forum-ouo`）的 `Android-V2.1.0` 等 tag 找回，仅供查阅。
 
@@ -14,9 +14,11 @@
 | 层 | 选型 |
 | --- | --- |
 | 语言 / UI | Kotlin 2.5、Jetpack Compose **Foundation + 自研设计系统**（不依赖 material/material3） |
-| 架构 | MVI（`UiState` / `UiIntent` / `UiEffect` + `MviViewModel` 基类） |
+| 架构 | 页面级 Compose 状态持有 + 现有 MVI 基类；手写 `AppContainer` 注入仓库 |
 | 依赖注入 | 手写 `AppContainer`（无 DI 框架，避免注解处理器与 Kotlin 2.5 的兼容问题） |
-| 网络 | Retrofit 3 + OkHttp 5 + kotlinx.serialization |
+| 网络 | Retrofit 3 + OkHttp 5 + kotlinx.serialization；持久化 CookieJar + CSRF Origin 拦截器 |
+| 导航 / 图片 / 存储 | Navigation Compose 2.10、Coil 3.6、DataStore Preferences |
+| 富文本 | jsoup 解析 HTML，原生 Compose 渲染；引用卡使用 `/embeds` 静态卡片 |
 | 构建 | AGP 9.5.3、Gradle 9.9.3、Kotlin 2.5.0、JDK 21，版本目录 `gradle/libs.versions.toml` |
 | 最低版本 | minSdk 24 / targetSdk 37 / compileSdk 37.2 |
 
@@ -28,12 +30,15 @@
 │  ├─ build.gradle.kts       签名、版本、构建类型（debug / release）
 │  └─ src/main/java/top/crazying/forum/
 │     ├─ core/mvi/            MVI 契约与 ViewModel 基类
-│     ├─ core/ui/theme/       自研设计系统（颜色 / 排版 / 形状）
-│     ├─ core/ui/components/  自研 Compose 组件（Text / Button / Card / TopBar / Spinner / Toast）
-│     ├─ data/                Retrofit API、DTO、Repository
+│     ├─ core/net/            ApiClient / CookieJar / Origin / 零 PoW / 错误映射
+│     ├─ core/prefs/          DataStore 偏好（主题、条款版本）
+│     ├─ core/ui/theme/       自研设计系统（颜色 / 排版 / 形状 / 期刊宋体）
+│     ├─ core/ui/components/  自研组件（按钮 / 输入框 / 头像 / 底栏 / Toast / 弹窗 / 下拉刷新 / 图标）
+│     ├─ core/util/           颜色、时间、数字、媒体 URL 工具
+│     ├─ data/                ForumApi、DTO、Repository（认证 / 内容 / 用户 / 更新）
 │     ├─ di/                  AppContainer（手写依赖注入）
-│     ├─ domain/model/        领域模型
-│     └─ feature/home/        首页示例（会馆列表）
+│     ├─ ui/                  AppRoot（条款门 → 登录门 → 主壳）
+│     └─ feature/             授权门 / 登录 / 帖子 / 会馆 / 期刊 / 文章 / 个人 / 设置 / 更新
 ├─ gradle/libs.versions.toml  依赖版本目录
 ├─ gradle/wrapper/            Gradle Wrapper（9.9.3）
 ├─ .github/workflows/         CI 与 tag 发布
@@ -64,7 +69,14 @@ export ANDROID_HOME=/path/to/Android/Sdk
 ./gradlew connectedDebugAndroidTest  # Compose UI 测试（需模拟器/真机）
 ```
 
-- 调试包默认使用 `http://10.0.2.2:8090/ov2/api/`（模拟器访问宿主机后端），可用 `-PapiBaseUrl=http://127.0.0.1:8091/ov2/api/` 覆盖（配合 `adb reverse tcp:8091 tcp:8090`）；release 固定 `https://www.yjlt.top/ov2/api/`。
+- 调试包默认使用 `http://10.0.2.2:8090/ov2/api/`（模拟器访问宿主机后端），可用 `-PapiBaseUrl=http://127.0.0.1:8090/ov2/api/` 覆盖（配合 `adb reverse tcp:8090 tcp:8090`）；release 固定 `https://www.yjlt.top/ov2/api/`。
+- **零 PoW**：构建时用 `-PaltchaAppSecret=<与服务端 ALTCHA_APP_SECRET 一致的值>` 注入 `BuildConfig.ALTCHA_APP_SECRET`；未注入时登录/注册会提示人机验证不可用。本地服务端需同时设置 `ALTCHA_ENABLED=true`、`ALTCHA_HMAC_KEY` 与 `ALTCHA_APP_SECRET`。
+- 本地联调示例：
+
+```bash
+adb reverse tcp:8090 tcp:8090
+./gradlew installDebug -PapiBaseUrl=http://127.0.0.1:8090/ov2/api/ -PaltchaAppSecret="$ALTCHA_APP_SECRET"
+```
 - `local.properties` 写 `sdk.dir`（已 gitignore）。
 - 发布签名从环境变量读取：`ANDROID_KEYSTORE_PATH` / `ANDROID_KEYSTORE_PASSWORD` / `ANDROID_KEY_ALIAS` / `ANDROID_KEY_PASSWORD`；未配置时生成未签名包。
 - 版本号唯一真相源是 `gradle.properties` 的 `appVersionName`，`versionCode` 自动按 `major*10000+minor*100+patch` 派生，CI 用 `-PappVersionName` 覆盖。

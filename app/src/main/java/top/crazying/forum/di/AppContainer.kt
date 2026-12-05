@@ -1,34 +1,39 @@
 package top.crazying.forum.di
 
-import kotlinx.serialization.json.Json
+import android.content.Context
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import top.crazying.forum.BuildConfig
+import top.crazying.forum.core.net.NetworkJson
+import top.crazying.forum.core.net.OriginInterceptor
+import top.crazying.forum.core.net.PersistentCookieJar
+import top.crazying.forum.core.net.ZeroPowCaptcha
+import top.crazying.forum.core.net.apiOrigin
+import top.crazying.forum.core.prefs.AppPreferences
+import top.crazying.forum.core.ui.components.YjToastController
 import top.crazying.forum.data.remote.ForumApi
-import top.crazying.forum.data.repository.DefaultGuildRepository
-import top.crazying.forum.data.repository.GuildRepository
+import top.crazying.forum.data.repository.AuthRepository
+import top.crazying.forum.data.repository.ContentRepository
+import top.crazying.forum.data.repository.ReleaseRepository
+import top.crazying.forum.data.repository.UserRepository
 import java.util.concurrent.TimeUnit
 
 /** 手写依赖容器：替代 Hilt，保持构建链轻量。 */
-class AppContainer {
+class AppContainer(context: Context) {
 
-    private val json = Json {
-        ignoreUnknownKeys = true
-        explicitNulls = false
-        coerceInputValues = true
-    }
+    val toast = YjToastController()
+    val prefs = AppPreferences(context.applicationContext)
+    val cookieJar = PersistentCookieJar(context.applicationContext)
 
-    private val okHttpClient = OkHttpClient.Builder()
+    val okHttpClient: OkHttpClient = OkHttpClient.Builder()
+        .cookieJar(cookieJar)
+        .addInterceptor(OriginInterceptor(apiOrigin(BuildConfig.API_BASE_URL)))
         .addInterceptor(
             HttpLoggingInterceptor().apply {
-                level = if (BuildConfig.DEBUG) {
-                    HttpLoggingInterceptor.Level.BASIC
-                } else {
-                    HttpLoggingInterceptor.Level.NONE
-                }
+                level = if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BASIC else HttpLoggingInterceptor.Level.NONE
             },
         )
         .connectTimeout(15, TimeUnit.SECONDS)
@@ -37,13 +42,18 @@ class AppContainer {
         .callTimeout(45, TimeUnit.SECONDS)
         .build()
 
-    private val retrofit = Retrofit.Builder()
+    private val retrofit: Retrofit = Retrofit.Builder()
         .baseUrl(BuildConfig.API_BASE_URL)
         .client(okHttpClient)
-        .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+        .addConverterFactory(NetworkJson.asConverterFactory("application/json".toMediaType()))
         .build()
 
     private val forumApi: ForumApi = retrofit.create(ForumApi::class.java)
 
-    val guildRepository: GuildRepository = DefaultGuildRepository(forumApi)
+    val captcha = ZeroPowCaptcha(forumApi)
+    val authRepository = AuthRepository(forumApi, captcha, cookieJar)
+    val contentRepository = ContentRepository(forumApi)
+    val userRepository = UserRepository(forumApi)
+    val releaseRepository = ReleaseRepository(forumApi)
 }
+

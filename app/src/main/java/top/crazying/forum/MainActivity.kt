@@ -6,8 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
 import top.crazying.forum.core.ui.LocalAppContainer
-import top.crazying.forum.core.ui.theme.YjTheme
-import top.crazying.forum.feature.home.HomeRoute
+import top.crazying.forum.ui.AppRoot
 
 class MainActivity : ComponentActivity() {
 
@@ -17,9 +16,7 @@ class MainActivity : ComponentActivity() {
         val container = (application as ForumApplication).container
         setContent {
             CompositionLocalProvider(LocalAppContainer provides container) {
-                YjTheme {
-                    HomeRoute()
-                }
+                AppRoot(container)
             }
         }
     }

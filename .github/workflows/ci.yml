@@ -52,6 +52,9 @@ jobs:
       - name: Assemble release APK (R8 check)
         run: ./gradlew --no-daemon --stacktrace assembleRelease
 
+      - name: Assemble androidTest APK
+        run: ./gradlew --no-daemon --stacktrace assembleDebugAndroidTest
+
       - name: Upload debug APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:

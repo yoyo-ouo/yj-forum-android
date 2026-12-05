@@ -59,8 +59,9 @@ export ANDROID_HOME=/path/to/Android/Sdk
 
 ./gradlew assembleDebug          # 调试包：app/build/outputs/apk/debug/
 ./gradlew testDebugUnitTest      # 单元测试
-./gradlew lintDebug              # Lint
+./gradlew lintDebug lintRelease  # Lint
 ./gradlew assembleRelease        # 发布包（需签名环境变量，见下）
+./gradlew connectedDebugAndroidTest  # Compose UI 测试（需模拟器/真机）
 ```
 
 - 调试包默认使用 `http://10.0.2.2:8090/ov2/api/`（模拟器访问宿主机后端），可用 `-PapiBaseUrl=http://127.0.0.1:8091/ov2/api/` 覆盖（配合 `adb reverse tcp:8091 tcp:8090`）；release 固定 `https://www.yjlt.top/ov2/api/`。

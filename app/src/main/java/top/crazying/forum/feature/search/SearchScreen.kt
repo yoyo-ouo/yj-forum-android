@@ -258,7 +258,7 @@ private fun SearchBar(
                 val interaction = remember { MutableInteractionSource() }
                 Box(
                     modifier = Modifier
-                        .size(22.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
                         .clickable(
                             interactionSource = interaction,
@@ -479,7 +479,7 @@ private fun SearchTabBar(selected: SearchTab, onSelect: (SearchTab) -> Unit) {
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 38.dp)
+                    .heightIn(min = 48.dp)
                     .clip(YjDesign.shapes.pill)
                     .background(if (active) YjDesign.colors.primarySoft else Color.Transparent)
                     .clickable(

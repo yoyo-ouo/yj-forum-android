@@ -341,11 +341,9 @@ private fun AuthorRow(post: PostDto, onOpenUser: (String) -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(YjSpacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        YjAvatar(
-            url = resolveMediaUrl(post.userAvatar),
-            name = displayName,
-            size = 36.dp,
+        Box(
             modifier = Modifier
+                .size(48.dp)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -353,7 +351,14 @@ private fun AuthorRow(post: PostDto, onOpenUser: (String) -> Unit) {
                     onClick = { onOpenUser(post.userId) },
                 )
                 .semantics { contentDescription = "查看 $displayName 的主页" },
-        )
+            contentAlignment = Alignment.Center,
+        ) {
+            YjAvatar(
+                url = resolveMediaUrl(post.userAvatar),
+                name = displayName,
+                size = 36.dp,
+            )
+        }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),

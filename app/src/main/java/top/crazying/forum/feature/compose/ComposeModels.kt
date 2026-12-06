@@ -1,6 +1,7 @@
 package top.crazying.forum.feature.compose
 
 import android.content.Context
+import kotlinx.serialization.Serializable
 import android.net.Uri
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
@@ -15,6 +16,19 @@ import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import java.util.UUID
 import kotlin.random.Random
+
+/** 编辑器本地快照：旋转/重建时恢复尚未自动保存的输入。 */
+@Serializable
+internal data class ComposeSnapshot(
+    val title: String = "",
+    val blocks: List<BodyBlock> = emptyList(),
+    val target: String = "public",
+    val publicCategory: String = "",
+    val guildCategory: String = "",
+    val scheduleEnabled: Boolean = false,
+    val scheduleInput: String = "",
+    val publishToken: String = "",
+)
 
 /** 发帖目标空间：公共广场或（已加入的）会馆。 */
 internal enum class ComposeTarget { Public, Guild }
@@ -46,12 +60,17 @@ internal val SCHEDULE_INPUT_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPatt
 internal const val SCHEDULE_INPUT_HINT = "yyyy-MM-dd HH:mm"
 
 /** 编辑器正文块：段落（多行） / 小标题 / 引用 / 图片，序列化为 HTML 提交。 */
+@Serializable
 internal sealed interface BodyBlock {
     val id: String
 
+    @Serializable
     data class Paragraph(override val id: String = newBlockId(), val text: String = "") : BodyBlock
+    @Serializable
     data class Heading(override val id: String = newBlockId(), val text: String = "") : BodyBlock
+    @Serializable
     data class Quote(override val id: String = newBlockId(), val text: String = "") : BodyBlock
+    @Serializable
     data class Image(override val id: String = newBlockId(), val url: String, val alt: String = "") : BodyBlock
 }
 

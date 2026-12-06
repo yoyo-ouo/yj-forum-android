@@ -74,10 +74,8 @@ internal class UserProfileState(
                 signedToday = isSignedToday(response.user?.lastSignIn.orEmpty())
                 loading = false
                 if (!response.isSelf && response.isFollowing) {
-                    // 档案接口没有互关字段：用对方粉丝首屏做一次尽力探测（找不到时不显示「互关」）。
-                    mutual = runCatching {
-                        container.socialRepository.followers(userId, 1).users.any { it.isSelf }
-                    }.getOrDefault(false)
+                    // 档案接口没有互关字段：最多扫描 4 页粉丝，降低「粉丝很多时误判」。
+                    mutual = detectMutual(userId)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -124,6 +122,17 @@ internal class UserProfileState(
         }
     }
 
+    private suspend fun detectMutual(userId: String): Boolean = runCatching {
+        var page = 1
+        repeat(4) {
+            val response = container.socialRepository.followers(userId, page)
+            if (response.users.any { it.isSelf }) return@runCatching true
+            if (!response.hasMore) return@runCatching false
+            page += 1
+        }
+        false
+    }.getOrDefault(false)
+
     fun toggleFollow(userId: String) {
         if (followBusy) return
         followBusy = true
@@ -135,9 +144,7 @@ internal class UserProfileState(
                     mutual = false
                 } else if (!isSelf) {
                     // 关注成功后重新探测一次互关（对方也关注我时立刻显示「互关」）。
-                    mutual = runCatching {
-                        container.socialRepository.followers(userId, 1).users.any { it.isSelf }
-                    }.getOrDefault(mutual)
+                    mutual = detectMutual(userId)
                 }
                 container.toast.success(if (next) "已关注" else "已取消关注")
                 val current = profile

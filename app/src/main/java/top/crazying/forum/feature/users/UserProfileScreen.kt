@@ -451,7 +451,7 @@ private fun UserTabBar(selected: UserTab, onSelect: (UserTab) -> Unit) {
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 38.dp)
+                    .heightIn(min = 48.dp)
                     .clip(YjDesign.shapes.pill)
                     .background(if (active) YjDesign.colors.primarySoft else Color.Transparent)
                     .clickable(

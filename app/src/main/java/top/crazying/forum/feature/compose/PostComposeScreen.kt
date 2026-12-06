@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -35,6 +36,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -70,6 +72,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import top.crazying.forum.core.net.ApiException
+import top.crazying.forum.core.net.NetworkJson
 import top.crazying.forum.core.ui.components.YjButton
 import top.crazying.forum.core.ui.components.YjButtonVariant
 import top.crazying.forum.core.ui.components.YjEmpty
@@ -113,6 +116,12 @@ private sealed interface ComposeSaveStatus {
  * 所有编辑 1.5s 防抖自动存草稿（首次修改时创建草稿），发布成功后回调帖子 id。
  */
 private const val MAX_IMAGE_BYTES = 10L * 1024 * 1024
+private val ComposeSnapshotSaver = Saver<ComposeSnapshot?, String>(
+    save = { value -> value?.let { NetworkJson.encodeToString(ComposeSnapshot.serializer(), it) } },
+    restore = { runCatching { NetworkJson.decodeFromString(ComposeSnapshot.serializer(), it) }.getOrNull() },
+)
+
+
 
 @Composable
 fun PostComposeScreen(
@@ -139,6 +148,9 @@ fun PostComposeScreen(
     val user = (session as? SessionState.LoggedIn)?.user
     val context = LocalContext.current
     var previewVisible by remember { mutableStateOf(false) }
+    var localSnapshot by rememberSaveable(stateSaver = ComposeSnapshotSaver) {
+        mutableStateOf<ComposeSnapshot?>(null)
+    }
     var savedDraftId by rememberSaveable(draftId, guildSlug) { mutableStateOf(draftId) }
 
     LaunchedEffect(draftId, guildSlug, user?.id) {
@@ -147,6 +159,14 @@ fun PostComposeScreen(
     }
     LaunchedEffect(session) {
         if (session is SessionState.LoggedOut) state.onLoggedOut()
+    }
+    LaunchedEffect(state.ready) {
+        if (state.ready) {
+            localSnapshot?.let { snapshot ->
+                state.restore(snapshot)
+                localSnapshot = null
+            }
+        }
     }
     LaunchedEffect(state.draftId) {
         val created = state.draftId
@@ -172,6 +192,7 @@ fun PostComposeScreen(
         state.autoSaveEnabled,
     ) {
         if (!state.ready || !state.autoSaveEnabled) return@LaunchedEffect
+        localSnapshot = state.snapshot()
         delay(AUTO_SAVE_DELAY_MS)
         val saveRequest = state.currentRequest()
         if (saveRequest.title.isBlank() && saveRequest.content.isBlank() && state.draftId == null) {
@@ -616,6 +637,31 @@ private class ComposeState(
         } else {
             current
         }
+    }
+
+    fun snapshot(): ComposeSnapshot = ComposeSnapshot(
+        title = title,
+        blocks = blocks,
+        target = if (target == ComposeTarget.Guild) "guild" else "public",
+        publicCategory = publicCategory,
+        guildCategory = guildCategory,
+        scheduleEnabled = scheduleEnabled,
+        scheduleInput = scheduleInput,
+        publishToken = publishToken,
+    )
+
+    fun restore(snapshot: ComposeSnapshot) {
+        if (snapshot.title.isBlank() && snapshot.blocks.isEmpty()) return
+        title = snapshot.title.takeCodePoints(TITLE_MAX_LENGTH)
+        blocks = snapshot.blocks.ifEmpty { listOf(BodyBlock.Paragraph()) }
+        target = if (snapshot.target == "guild" && guildAvailable) ComposeTarget.Guild else ComposeTarget.Public
+        publicCategory = snapshot.publicCategory.ifBlank { publicCategory }
+        guildCategory = snapshot.guildCategory.ifBlank { guildCategory }
+        scheduleEnabled = snapshot.scheduleEnabled
+        scheduleInput = snapshot.scheduleInput
+        if (snapshot.publishToken.isNotBlank()) publishToken = snapshot.publishToken
+        formError = null
+        ensureCategorySelection()
     }
 
     fun currentRequest(): SaveDraftRequest = SaveDraftRequest(
@@ -1323,8 +1369,12 @@ private fun ComposeSwitch(
     Box(
         modifier = Modifier
             .width(48.dp)
-            .heightIn(min = 40.dp)
-            .clickable(role = Role.Switch, onClick = { onCheckedChange(!checked) })
+            .heightIn(min = 48.dp)
+            .toggleable(
+                value = checked,
+                role = Role.Switch,
+                onValueChange = onCheckedChange,
+            )
             .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
     ) {

@@ -36,6 +36,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import top.crazying.forum.core.ui.components.YjAvatar
@@ -457,7 +459,8 @@ private fun UserTabBar(selected: UserTab, onSelect: (UserTab) -> Unit) {
                         indication = null,
                         role = Role.Tab,
                         onClick = { onSelect(tab) },
-                    ),
+                    )
+                    .semantics { this.selected = active },
                 contentAlignment = Alignment.Center,
             ) {
                 YjText(

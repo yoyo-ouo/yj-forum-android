@@ -78,6 +78,13 @@ fun SecurityScreen(
     }
 }
 
+private fun securityErrorMessage(error: Exception): String =
+    if (error is top.crazying.forum.core.net.ApiException && error.isRateLimited) {
+        "发送太频繁，请稍后再试（验证码每小时最多 10 次）"
+    } else {
+        error.message?.takeIf { it.isNotBlank() } ?: "发送失败，请稍后再试"
+    }
+
 // ---------- 邮箱验证 ----------
 
 @Composable
@@ -109,7 +116,7 @@ private fun EmailVerifyCard(container: AppContainer, user: UserDto) {
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                container.toast.error(error.message?.takeIf { it.isNotBlank() } ?: "发送失败，请稍后再试")
+                container.toast.error(securityErrorMessage(error))
             } finally {
                 sending = false
             }
@@ -247,7 +254,7 @@ private fun EmailChangeCard(container: AppContainer, user: UserDto) {
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                container.toast.error(error.message?.takeIf { it.isNotBlank() } ?: "发送失败，请稍后再试")
+                container.toast.error(securityErrorMessage(error))
             } finally {
                 oldSending = false
             }
@@ -290,7 +297,7 @@ private fun EmailChangeCard(container: AppContainer, user: UserDto) {
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                container.toast.error(error.message?.takeIf { it.isNotBlank() } ?: "发送失败，请稍后再试")
+                container.toast.error(securityErrorMessage(error))
             } finally {
                 newSending = false
             }

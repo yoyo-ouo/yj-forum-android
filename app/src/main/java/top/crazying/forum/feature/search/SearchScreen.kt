@@ -47,6 +47,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -485,7 +487,8 @@ private fun SearchTabBar(selected: SearchTab, onSelect: (SearchTab) -> Unit) {
                         indication = null,
                         role = Role.Tab,
                         onClick = { onSelect(tab) },
-                    ),
+                    )
+                    .semantics { this.selected = active },
                 contentAlignment = Alignment.Center,
             ) {
                 YjText(

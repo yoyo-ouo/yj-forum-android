@@ -31,6 +31,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import top.crazying.forum.core.ui.components.YjAvatar
@@ -128,6 +130,7 @@ private fun MessageTabBar(
                     .clip(YjDesign.shapes.pill)
                     .background(if (active) colors.primary else colors.surface)
                     .clickable(role = Role.Tab) { onSelect(tab) }
+                    .semantics { this.selected = active }
                     .padding(horizontal = 14.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),

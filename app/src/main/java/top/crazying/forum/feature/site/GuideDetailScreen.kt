@@ -95,10 +95,10 @@ fun GuideDetailScreen(
                         color = colors.textTertiary,
                     )
                 } else if (content.contentFormat.equals("markdown", ignoreCase = true)) {
-                    YjText(
-                        text = content.content,
-                        style = YjDesign.typography.body.copy(lineHeight = 28.sp),
-                        color = colors.textPrimary,
+                    RichText(
+                        html = top.crazying.forum.core.util.markdownToHtml(content.content),
+                        contentRepository = container.contentRepository,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 } else {
                     RichText(

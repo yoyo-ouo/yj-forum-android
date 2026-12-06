@@ -112,6 +112,8 @@ private val INLINE_TAGS = setOf(
     "mark", "small", "sup", "sub", "span", "a", "label", "font", "big", "tt", "abbr", "time",
 )
 
+private const val MAX_DEPTH = 64
+
 internal object RichHtmlParser {
 
     fun parse(html: String?, palette: YjColors): List<RichBlock> {
@@ -119,7 +121,7 @@ internal object RichHtmlParser {
         return try {
             val body = Jsoup.parse(html).body()
             val blocks = mutableListOf<RichBlock>()
-            appendMixedNodes(body.childNodes(), blocks, palette, InlineStyle())
+            appendMixedNodes(body.childNodes(), blocks, palette, InlineStyle(), depth = 0)
             blocks
         } catch (_: Exception) {
             val fallback = runCatching { Jsoup.parse(html).body().text() }.getOrNull()?.trim().orEmpty()
@@ -133,7 +135,19 @@ internal object RichHtmlParser {
         out: MutableList<RichBlock>,
         palette: YjColors,
         style: InlineStyle,
+        depth: Int,
     ) {
+        if (depth > MAX_DEPTH) {
+            val text = nodes.joinToString(" ") { node ->
+                when (node) {
+                    is Element -> node.text()
+                    is TextNode -> node.text()
+                    else -> ""
+                }
+            }.trim()
+            if (text.isNotEmpty()) out += RichBlock.Paragraph(AnnotatedString(text))
+            return
+        }
         val inlineRun = mutableListOf<Node>()
 
         fun flushInline() {
@@ -164,7 +178,7 @@ internal object RichHtmlParser {
                             out += RichBlock.Placeholder("引用内容不可用")
                         }
                     } else {
-                        appendMixedNodes(node.childNodes(), out, palette, style)
+                        appendMixedNodes(node.childNodes(), out, palette, style, depth + 1)
                     }
                 }
 
@@ -182,7 +196,7 @@ internal object RichHtmlParser {
                 tag == "blockquote" -> {
                     flushInline()
                     val inner = mutableListOf<RichBlock>()
-                    appendMixedNodes(node.childNodes(), inner, palette, style)
+                    appendMixedNodes(node.childNodes(), inner, palette, style, depth + 1)
                     if (inner.isNotEmpty()) out += RichBlock.Quote(inner)
                 }
 

@@ -21,6 +21,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -62,7 +63,7 @@ fun ChatScreen(
     val state = remember(container) { ChatState(container, scope) }
     val listState = rememberLazyListState()
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-    var draft by remember { mutableStateOf("") }
+    var draft by rememberSaveable { mutableStateOf("") }
     var scrollAfterSend by remember { mutableStateOf(false) }
 
     LaunchedEffect(state, lifecycleOwner) {

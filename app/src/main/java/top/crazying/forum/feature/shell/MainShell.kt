@@ -569,7 +569,10 @@ fun MainShell(
                         container = container,
                         characterId = backStackEntry.arguments?.getString("characterId").orEmpty(),
                         onBack = { nav.popBackStack() },
-                        onSaved = { id -> nav.navigate(Routes.characterDetail(id)) },
+                        onSaved = { id ->
+                            nav.popBackStack()
+                            nav.navigate(Routes.characterDetail(id))
+                        },
                     )
                 }
                 composable(Routes.CharacterBatch) {

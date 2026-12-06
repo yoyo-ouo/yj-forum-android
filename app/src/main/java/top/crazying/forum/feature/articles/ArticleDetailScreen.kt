@@ -275,10 +275,9 @@ private fun ArticleDetailBody(
                 YjDivider()
                 Spacer(Modifier.height(YjSpacing.xs))
                 if (article.contentFormat.equals("markdown", ignoreCase = true)) {
-                    YjText(
-                        text = article.content,
-                        style = YjDesign.typography.body.copy(lineHeight = 28.sp),
-                        color = colors.textPrimary,
+                    RichText(
+                        html = top.crazying.forum.core.util.markdownToHtml(article.content),
+                        contentRepository = contentRepository,
                     )
                 } else {
                     RichText(html = article.content, contentRepository = contentRepository)

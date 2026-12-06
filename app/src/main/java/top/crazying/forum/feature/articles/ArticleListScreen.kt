@@ -332,7 +332,7 @@ private fun ArticleListFooter(
         when {
             loadingMore -> YjSpinner(size = 22.dp, contentDescription = "加载更多文章")
 
-            error != null && !errorFromRefresh -> {
+            error != null -> {
                 YjText(
                     text = error,
                     style = YjDesign.typography.caption,

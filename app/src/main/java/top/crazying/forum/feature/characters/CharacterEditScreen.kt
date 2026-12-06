@@ -1145,6 +1145,11 @@ private suspend fun prepareCharacterUpload(context: Context, uri: Uri): Pair<Fil
             "image/gif" -> "gif"
             else -> "jpg"
         }
+        resolver.openAssetFileDescriptor(uri, "r")?.use { descriptor ->
+            if (descriptor.length > CharacterLimits.IMAGE_BYTES) {
+                throw IllegalStateException("图片不能超过 10MB")
+            }
+        }
         val file = File(context.cacheDir, "character_upload_${System.currentTimeMillis()}.$extension")
         try {
             val input = resolver.openInputStream(uri)

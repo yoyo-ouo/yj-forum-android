@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -84,9 +85,9 @@ private fun EmailVerifyCard(container: AppContainer, user: UserDto) {
     val scope = rememberCoroutineScope()
     var sending by remember(user.id) { mutableStateOf(false) }
     var confirming by remember(user.id) { mutableStateOf(false) }
-    var sent by remember(user.id) { mutableStateOf(false) }
-    var code by remember(user.id) { mutableStateOf("") }
-    var countdown by remember(user.id) { mutableIntStateOf(0) }
+    var sent by rememberSaveable(user.id) { mutableStateOf(false) }
+    var code by rememberSaveable(user.id) { mutableStateOf("") }
+    var countdown by rememberSaveable(user.id) { mutableIntStateOf(0) }
     val verified = user.emailVerified == 1
 
     LaunchedEffect(countdown) {
@@ -202,16 +203,16 @@ private fun EmailVerifyCard(container: AppContainer, user: UserDto) {
 private fun EmailChangeCard(container: AppContainer, user: UserDto) {
     val scope = rememberCoroutineScope()
     // 1 = 验证当前邮箱；2 = 填写新邮箱并发送验证码；3 = 输入新邮箱验证码并确认。
-    var step by remember(user.id) { mutableIntStateOf(1) }
-    var oldCode by remember(user.id) { mutableStateOf("") }
-    var newEmail by remember(user.id) { mutableStateOf("") }
-    var newCode by remember(user.id) { mutableStateOf("") }
+    var step by rememberSaveable(user.id) { mutableIntStateOf(1) }
+    var oldCode by rememberSaveable(user.id) { mutableStateOf("") }
+    var newEmail by rememberSaveable(user.id) { mutableStateOf("") }
+    var newCode by rememberSaveable(user.id) { mutableStateOf("") }
     var oldSending by remember(user.id) { mutableStateOf(false) }
     var oldVerifying by remember(user.id) { mutableStateOf(false) }
     var newSending by remember(user.id) { mutableStateOf(false) }
     var confirming by remember(user.id) { mutableStateOf(false) }
-    var oldCountdown by remember(user.id) { mutableIntStateOf(0) }
-    var newCountdown by remember(user.id) { mutableIntStateOf(0) }
+    var oldCountdown by rememberSaveable(user.id) { mutableIntStateOf(0) }
+    var newCountdown by rememberSaveable(user.id) { mutableIntStateOf(0) }
 
     LaunchedEffect(oldCountdown) {
         if (oldCountdown > 0) {
@@ -443,11 +444,11 @@ private fun DeleteAccountCard(
     onLoggedOut: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    var mode by remember(user.id) { mutableStateOf<String?>(null) }
-    var password by remember(user.id) { mutableStateOf("") }
-    var confirmName by remember(user.id) { mutableStateOf("") }
+    var mode by rememberSaveable(user.id) { mutableStateOf<String?>(null) }
+    var password by rememberSaveable(user.id) { mutableStateOf("") }
+    var confirmName by rememberSaveable(user.id) { mutableStateOf("") }
     var busy by remember(user.id) { mutableStateOf(false) }
-    var showConfirm by remember(user.id) { mutableStateOf(false) }
+    var showConfirm by rememberSaveable(user.id) { mutableStateOf(false) }
     val nameMatched = confirmName == user.name
     val canSubmit = mode != null && password.isNotBlank() && nameMatched && !busy
 

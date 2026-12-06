@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,20 +35,42 @@ import top.crazying.forum.core.util.formatDate
 import top.crazying.forum.data.remote.dto.GuideNodeItemDto
 import top.crazying.forum.di.AppContainer
 
-private data class GuideGroup(
-    val root: GuideNodeItemDto,
-    val children: List<GuideNodeItemDto>,
-)
-
-/** 指南只有两级：根节点按 parent_id 分组，父节点缺失的节点直接作为根。 */
-private fun buildGuideGroups(nodes: List<GuideNodeItemDto>): List<GuideGroup> {
+/** 指南目录：按 parent_id 建树，支持任意层级；父节点缺失的节点提升为根。 */
+private fun buildGuideChildren(nodes: List<GuideNodeItemDto>): Map<String, List<GuideNodeItemDto>> {
     val byId = nodes.associateBy { it.id }
-    val childrenByParent = nodes
-        .filter { node -> node.parentId?.let { byId.containsKey(it) } == true }
-        .groupBy { node -> node.parentId.orEmpty() }
     return nodes
-        .filter { node -> node.parentId?.let { byId.containsKey(it) } != true }
-        .map { node -> GuideGroup(root = node, children = childrenByParent[node.id].orEmpty()) }
+        .filter { node -> node.parentId.isNullOrBlank() || !byId.containsKey(node.parentId) }
+        .groupBy { "" }
+        .plus(
+            nodes
+                .filter { node -> node.parentId?.let { byId.containsKey(it) } == true }
+                .groupBy { node -> node.parentId.orEmpty() },
+        )
+        .mapValues { (_, list) -> list.sortedBy { it.sort } }
+}
+
+private fun LazyListScope.appendGuideTree(
+    children: Map<String, List<GuideNodeItemDto>>,
+    parentId: String,
+    depth: Int,
+    expanded: Set<String>,
+    onToggle: (String) -> Unit,
+    onOpen: (String) -> Unit,
+) {
+    children[parentId].orEmpty().forEach { node ->
+        item(key = "guide-${node.id}") {
+            GuideChildRow(
+                node = node,
+                depth = depth,
+                expanded = node.id in expanded,
+                onToggle = { onToggle(node.id) },
+                onOpen = { onOpen(node.id) },
+            )
+        }
+        if (node.kind == "folder" && node.id in expanded) {
+            appendGuideTree(children, node.id, depth + 1, expanded, onToggle, onOpen)
+        }
+    }
 }
 
 /** 论坛指南：两级目录（folder 展开/收起，doc 点击进入详情）。 */
@@ -72,7 +95,7 @@ fun GuidesScreen(
             val list = repository.guides().data?.nodes.orEmpty()
             nodes = list
             expanded = list
-                .filter { it.kind == "folder" && it.parentId.isNullOrBlank() }
+                .filter { it.kind == "folder" }
                 .mapTo(HashSet()) { it.id }
         } catch (e: CancellationException) {
             throw e
@@ -84,7 +107,7 @@ fun GuidesScreen(
         }
     }
 
-    val groups = remember(nodes) { buildGuideGroups(nodes) }
+    val children = remember(nodes) { buildGuideChildren(nodes) }
 
     SiteScaffold(title = "论坛指南", onBack = onBack) {
         when {
@@ -128,94 +151,17 @@ fun GuidesScreen(
                         )
                     }
                 }
-                groups.forEach { group ->
-                    item(key = "guide-root-${group.root.id}") {
-                        GuideRootRow(
-                            group = group,
-                            expanded = group.root.id in expanded,
-                            onToggle = {
-                                expanded = if (group.root.id in expanded) {
-                                    expanded - group.root.id
-                                } else {
-                                    expanded + group.root.id
-                                }
-                            },
-                            onOpen = { onOpenGuide(group.root.id) },
-                        )
-                    }
-                    if (group.root.kind == "folder" && group.root.id in expanded) {
-                        group.children.forEach { child ->
-                            item(key = "guide-child-${child.id}") {
-                                GuideChildRow(node = child, onOpen = { onOpenGuide(child.id) })
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun GuideRootRow(
-    group: GuideGroup,
-    expanded: Boolean,
-    onToggle: () -> Unit,
-    onOpen: () -> Unit,
-) {
-    val colors = YjDesign.colors
-    val isFolder = group.root.kind == "folder"
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = YjSpacing.lg)
-            .clip(YjDesign.shapes.card)
-            .background(colors.surface)
-            .clickable(
-                role = Role.Button,
-                onClickLabel = if (isFolder) "展开或收起目录" else "打开指南",
-            ) { if (isFolder) onToggle() else onOpen() }
-            .padding(horizontal = YjSpacing.md, vertical = YjSpacing.md),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(YjSpacing.sm),
-    ) {
-        YjIcon(
-            type = if (isFolder) YjIconType.Bookmark else YjIconType.Journal,
-            size = 18.dp,
-            color = if (isFolder) colors.primary else colors.textTertiary,
-        )
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            YjText(
-                text = group.root.title.ifBlank { "未命名目录" },
-                style = if (isFolder) YjDesign.typography.subtitle else YjDesign.typography.bodyStrong,
-                color = colors.textPrimary,
-                maxLines = 2,
-            )
-            if (isFolder) {
-                YjText(
-                    text = "${group.children.size} 篇",
-                    style = YjDesign.typography.label,
-                    color = colors.textTertiary,
-                    maxLines = 1,
-                )
-            } else if (!group.root.updatedAt.isNullOrBlank()) {
-                YjText(
-                    text = "更新于 ${formatDate(group.root.updatedAt)}",
-                    style = YjDesign.typography.label,
-                    color = colors.textTertiary,
-                    maxLines = 1,
+                appendGuideTree(
+                    children = children,
+                    parentId = "",
+                    depth = 0,
+                    expanded = expanded,
+                    onToggle = { id ->
+                        expanded = if (id in expanded) expanded - id else expanded + id
+                    },
+                    onOpen = onOpenGuide,
                 )
             }
-        }
-        if (isFolder) {
-            YjIcon(
-                type = if (expanded) YjIconType.ChevronDown else YjIconType.ChevronRight,
-                size = 16.dp,
-                color = colors.textTertiary,
-            )
         }
     }
 }
@@ -223,6 +169,9 @@ private fun GuideRootRow(
 @Composable
 private fun GuideChildRow(
     node: GuideNodeItemDto,
+    depth: Int,
+    expanded: Boolean,
+    onToggle: () -> Unit,
     onOpen: () -> Unit,
 ) {
     val colors = YjDesign.colors
@@ -230,21 +179,24 @@ private fun GuideChildRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = YjSpacing.xxxl, end = YjSpacing.lg)
+            .padding(start = YjSpacing.lg + (YjSpacing.md * depth.coerceAtMost(6).toFloat()), end = YjSpacing.lg)
             .clip(YjDesign.shapes.cardSmall)
             .background(colors.surface)
             .clickable(
-                enabled = isDoc,
                 role = Role.Button,
-                onClickLabel = "打开指南",
-                onClick = onOpen,
+                onClickLabel = if (isDoc) "打开指南" else if (expanded) "收起目录" else "展开目录",
+                onClick = if (isDoc) onOpen else onToggle,
             )
             .padding(horizontal = YjSpacing.md, vertical = YjSpacing.sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(YjSpacing.sm),
     ) {
         YjIcon(
-            type = if (isDoc) YjIconType.Journal else YjIconType.Bookmark,
+            type = when {
+                isDoc -> YjIconType.Journal
+                expanded -> YjIconType.ChevronDown
+                else -> YjIconType.ChevronRight
+            },
             size = 15.dp,
             color = colors.textTertiary,
         )

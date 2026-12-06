@@ -323,7 +323,7 @@ fun FeedbackScreen(
     val report = detail
     YjBottomSheet(
         visible = detailVisible,
-        onDismiss = { if (!detailLoading) detailVisible = false },
+        onDismiss = { detailVisible = false },
     ) {
         YjText(
             text = if (detailLoading) "反馈详情" else report?.title?.ifBlank { "无标题反馈" } ?: "反馈详情",

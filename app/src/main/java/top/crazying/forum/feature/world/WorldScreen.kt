@@ -25,6 +25,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -69,7 +70,7 @@ fun WorldScreen(
     val myId = (session as? SessionState.LoggedIn)?.user?.id.orEmpty()
     val state = remember(container) { WorldState(container, scope) }
     val listState = rememberLazyListState()
-    var draft by remember { mutableStateOf("") }
+    var draft by rememberSaveable { mutableStateOf("") }
     var replyTo by remember { mutableStateOf<WorldMessageDto?>(null) }
     var sheetTarget by remember { mutableStateOf<WorldMessageDto?>(null) }
 

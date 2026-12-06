@@ -25,8 +25,9 @@ class ApiException(
     cause: Throwable? = null,
 ) : Exception(message, cause) {
     val isUnauthorized: Boolean
-        get() = httpStatus == 401 || message.contains("请先登录") || message.contains("登录已过期")
-    val isCaptchaRequired: Boolean get() = message == "CAPTCHA_REQUIRED"
+        get() = httpStatus == 401 || message.contains("请先登录") || message.contains("登录已过期") || message.contains("未登录")
+    val isCaptchaRequired: Boolean
+        get() = code == "CAPTCHA_REQUIRED" || message == "CAPTCHA_REQUIRED" || message.contains("人机验证")
     val isRateLimited: Boolean get() = httpStatus == 429
 }
 
@@ -72,6 +73,8 @@ suspend fun <T> apiCall(block: suspend () -> T): T {
         throw parseHttpException(error)
     } catch (error: IOException) {
         throw ApiException(message = "网络连接失败，请检查网络后重试", cause = error)
+    } catch (error: kotlinx.serialization.SerializationException) {
+        throw ApiException(message = "数据解析失败，请稍后重试", cause = error)
     }
 }
 

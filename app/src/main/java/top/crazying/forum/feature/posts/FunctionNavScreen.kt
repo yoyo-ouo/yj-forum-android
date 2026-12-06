@@ -29,26 +29,44 @@ import top.crazying.forum.core.ui.components.YjText
 import top.crazying.forum.core.ui.components.YjTopBar
 import top.crazying.forum.core.ui.theme.YjDesign
 import top.crazying.forum.core.ui.theme.YjSpacing
-import top.crazying.forum.di.AppContainer
 
-private data class FunctionNavEntry(val label: String, val icon: YjIconType)
+private data class FunctionNavEntry(val label: String, val icon: YjIconType, val onClick: () -> Unit)
 
-private val FunctionNavEntries = listOf(
-    FunctionNavEntry("会馆", YjIconType.Guild),
-    FunctionNavEntry("期刊", YjIconType.Journal),
-    FunctionNavEntry("文章", YjIconType.Post),
-    FunctionNavEntry("年制转换", YjIconType.Calendar),
-    FunctionNavEntry("论坛指南", YjIconType.Edit),
-    FunctionNavEntry("彩蛋", YjIconType.Like),
-)
-
-/** 功能导航：六行入口全部占位，点击只提示「敬请期待」。 */
+/** 功能导航：把全站频道与工具集中到一个抽屉式入口。 */
 @Composable
 fun FunctionNavScreen(
-    container: AppContainer,
     onBack: () -> Unit,
+    onOpenWorld: () -> Unit,
+    onOpenGuilds: () -> Unit,
+    onOpenJournal: () -> Unit,
+    onOpenArticles: () -> Unit,
+    onOpenMessages: () -> Unit,
+    onOpenJournalSubmit: () -> Unit,
+    onOpenMySubmissions: () -> Unit,
+    onOpenCharacters: () -> Unit,
+    onOpenFeedback: () -> Unit,
+    onOpenFeedbackSubmit: () -> Unit,
+    onOpenGuides: () -> Unit,
+    onOpenChangelogs: () -> Unit,
+    onOpenAbout: () -> Unit,
 ) {
     val colors = YjDesign.colors
+    val entries = listOf(
+        FunctionNavEntry("世界频道", YjIconType.World, onOpenWorld),
+        FunctionNavEntry("消息中心", YjIconType.Mail, onOpenMessages),
+        FunctionNavEntry("会馆", YjIconType.Guild, onOpenGuilds),
+        FunctionNavEntry("妖精论坛报", YjIconType.Journal, onOpenJournal),
+        FunctionNavEntry("会馆文章", YjIconType.Post, onOpenArticles),
+        FunctionNavEntry("论坛报投稿", YjIconType.Edit, onOpenJournalSubmit),
+        FunctionNavEntry("我的投稿", YjIconType.ChevronRight, onOpenMySubmissions),
+        FunctionNavEntry("我的角色设定", YjIconType.Profile, onOpenCharacters),
+        FunctionNavEntry("指南", YjIconType.Search, onOpenGuides),
+        FunctionNavEntry("反馈中心", YjIconType.Flag, onOpenFeedback),
+        FunctionNavEntry("提交反馈", YjIconType.Comment, onOpenFeedbackSubmit),
+        FunctionNavEntry("更新日志", YjIconType.Calendar, onOpenChangelogs),
+        FunctionNavEntry("关于本客户端", YjIconType.External, onOpenAbout),
+    )
+
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
         YjTopBar(
             title = "功能导航",
@@ -68,11 +86,8 @@ fun FunctionNavScreen(
                 .padding(horizontal = YjSpacing.lg, vertical = YjSpacing.md),
             verticalArrangement = Arrangement.spacedBy(YjSpacing.sm),
         ) {
-            FunctionNavEntries.forEach { entry ->
-                FunctionNavRow(
-                    entry = entry,
-                    onClick = { container.toast.warning("敬请期待") },
-                )
+            entries.forEach { entry ->
+                FunctionNavRow(entry = entry, onClick = entry.onClick)
             }
         }
     }

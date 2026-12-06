@@ -1,5 +1,6 @@
 package top.crazying.forum.data.repository
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -53,13 +54,13 @@ class AuthRepository(
         return null
     }
 
-    suspend fun login(name: String, password: String): Result<UserDto> = runCatching {
+    suspend fun login(name: String, password: String): Result<UserDto> = runCancellable {
         var grant = captcha.grantOrNull()
         val first = try {
             apiCall { api.login(LoginRequest(name = name, password = password, grant = grant)) }
         } catch (error: ApiException) {
             if (error.isCaptchaRequired) {
-                if (grant == null) throw ApiException(message = "人机验证暂不可用，请稍后再试")
+                if (grant == null) throw ApiException(message = captcha.lastFailure ?: "人机验证暂不可用，请稍后再试")
                 captcha.invalidate()
                 grant = captcha.grantOrNull()
                 apiCall { api.login(LoginRequest(name = name, password = password, grant = grant)) }
@@ -77,19 +78,19 @@ class AuthRepository(
         }
     }
 
-    suspend fun sendRegisterCode(email: String): Result<Unit> = runCatching {
+    suspend fun sendRegisterCode(email: String): Result<Unit> = runCancellable {
         val grant = captcha.grantOrNull()
         val response = apiCall { api.sendRegisterCode(SendCodeRequest(email = email, grant = grant)) }
         requireSuccess(response.success, response.message, response.code)
     }
 
-    suspend fun register(name: String, email: String, password: String, code: String): Result<UserDto> = runCatching {
+    suspend fun register(name: String, email: String, password: String, code: String): Result<UserDto> = runCancellable {
         var grant = captcha.grantOrNull()
         val first = try {
             apiCall { api.register(RegisterRequest(name = name, email = email, password = password, code = code, grant = grant)) }
         } catch (error: ApiException) {
             if (error.isCaptchaRequired) {
-                if (grant == null) throw ApiException(message = "人机验证暂不可用，请稍后再试")
+                if (grant == null) throw ApiException(message = captcha.lastFailure ?: "人机验证暂不可用，请稍后再试")
                 captcha.invalidate()
                 grant = captcha.grantOrNull()
                 apiCall { api.register(RegisterRequest(name = name, email = email, password = password, code = code, grant = grant)) }
@@ -107,7 +108,7 @@ class AuthRepository(
         }
     }
 
-    suspend fun sendResetLink(email: String): Result<Unit> = runCatching {
+    suspend fun sendResetLink(email: String): Result<Unit> = runCancellable {
         val grant = captcha.grantOrNull()
         val response = apiCall { api.sendResetLink(ResetLinkRequest(email = email, grant = grant)) }
         requireSuccess(response.success, response.message, response.code)
@@ -116,6 +117,8 @@ class AuthRepository(
     suspend fun logout() {
         try {
             apiCall { api.logout() }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             // 本地状态仍要清掉
         }
@@ -127,4 +130,14 @@ class AuthRepository(
         cookieJar.clear()
         _state.value = SessionState.LoggedOut
     }
+
+    /** runCatching 会把协程取消当成失败吞掉；这里保留取消语义。 */
+    private inline fun <T> runCancellable(block: () -> T): Result<T> =
+        try {
+            Result.success(block())
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Throwable) {
+            Result.failure(error)
+        }
 }

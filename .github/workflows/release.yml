@@ -88,9 +88,17 @@ jobs:
         run: ./gradlew --no-daemon --stacktrace testDebugUnitTest lintRelease
 
       - name: Build release APK
+        env:
+          ALTCHA_APP_SECRET: ${{ secrets.ALTCHA_APP_SECRET }}
         run: |
+          if [ -z "$ALTCHA_APP_SECRET" ]; then
+            echo "::error::缺少仓库 Secret ALTCHA_APP_SECRET（必须与生产 server/.env 一致）"
+            exit 1
+          fi
           ./gradlew --no-daemon --stacktrace assembleRelease \
-            -PappVersionName="${{ steps.version.outputs.version }}"
+            -PappVersionName="${{ steps.version.outputs.version }}" \
+            -PaltchaAppSecret="$ALTCHA_APP_SECRET" \
+            -PrequireAltchaSecret=true
 
       - name: Verify and collect artifact
         run: |

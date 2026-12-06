@@ -2,8 +2,8 @@ package top.crazying.forum.feature.newspaper
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.core.net.toUri
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -543,7 +543,7 @@ private fun openExternalLink(context: Context, rawUrl: String) {
     if (!external) return // /users/... 等站内提及只保留样式，本期不跳转
     try {
         context.startActivity(
-            Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            Intent(Intent.ACTION_VIEW, url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
     } catch (_: Exception) {
         // 未安装浏览器或 URI 非法：静默忽略，不影响正文阅读

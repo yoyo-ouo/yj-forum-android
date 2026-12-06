@@ -16,6 +16,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -70,7 +73,14 @@ fun YjTextField(
             BasicTextField(
                 value = value,
                 onValueChange = onValueChange,
-                modifier = Modifier.weight(1f).heightIn(min = 28.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 28.dp)
+                    .semantics {
+                        val labelText = label ?: placeholder
+                        if (labelText.isNotBlank()) contentDescription = labelText
+                        if (!error.isNullOrBlank()) stateDescription = error
+                    },
                 enabled = enabled,
                 singleLine = singleLine,
                 minLines = minLines,

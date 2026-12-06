@@ -47,6 +47,7 @@ internal fun PostCard(
     showGuildTag: Boolean,
     onMoreClick: (PostItemDto) -> Unit,
     modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
 ) {
     val colors = YjDesign.colors
     Column(
@@ -54,6 +55,7 @@ internal fun PostCard(
             .fillMaxWidth()
             .clip(YjDesign.shapes.card)
             .background(colors.surface)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(YjSpacing.lg),
         verticalArrangement = Arrangement.spacedBy(YjSpacing.md),
     ) {

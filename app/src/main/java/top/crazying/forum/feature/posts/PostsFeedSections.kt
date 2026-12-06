@@ -1,5 +1,8 @@
 package top.crazying.forum.feature.posts
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,13 +14,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import top.crazying.forum.core.ui.components.YjButton
 import top.crazying.forum.core.ui.components.YjButtonVariant
+import top.crazying.forum.core.ui.components.YjChip
 import top.crazying.forum.core.ui.components.YjEmpty
 import top.crazying.forum.core.ui.components.YjGuildLogo
 import top.crazying.forum.core.ui.components.YjSpinner
@@ -25,6 +31,8 @@ import top.crazying.forum.core.ui.components.YjText
 import top.crazying.forum.core.ui.components.YjTextButton
 import top.crazying.forum.core.ui.theme.YjDesign
 import top.crazying.forum.core.ui.theme.YjSpacing
+import top.crazying.forum.core.ui.theme.YjSizes
+import top.crazying.forum.core.util.formatCount
 import top.crazying.forum.core.util.guildLogoUrl
 import top.crazying.forum.data.remote.dto.GuildItemDto
 import top.crazying.forum.data.remote.dto.PostItemDto
@@ -35,8 +43,20 @@ internal fun LazyListScope.recommendedSection(
     state: PostsState,
     onMore: (PostItemDto) -> Unit,
     onRetry: () -> Unit,
+    onOpenPost: (String) -> Unit,
 ) {
     val posts = state.recommendedPosts
+    if (!state.portalQuote.isNullOrBlank() || !state.announcement.isNullOrBlank() || state.rankingPosts.isNotEmpty()) {
+        item(key = "portal") {
+            PortalSection(
+                quote = state.portalQuote,
+                quoteSource = state.portalQuoteSource,
+                announcement = state.announcement,
+                rankings = state.rankingPosts,
+                onOpenPost = onOpenPost,
+            )
+        }
+    }
     when {
         posts.isEmpty() && state.recommendedError != null -> item(key = "recommended-error") {
             ErrorBlock(message = state.recommendedError ?: "加载失败", onRetry = onRetry)
@@ -57,12 +77,217 @@ internal fun LazyListScope.recommendedSection(
                     showGuildTag = true,
                     onMoreClick = onMore,
                     modifier = Modifier.padding(horizontal = YjSpacing.lg),
+                    onClick = { onOpenPost(post.id) },
                 )
             }
             if (state.recommendedExhausted) {
                 item(key = "recommended-end") { ListFooterText("没有更多了") }
             } else if (state.recommendedLoadingMore) {
                 item(key = "recommended-more-loading") { LoadingRow() }
+            }
+        }
+    }
+}
+
+// ---------- 门户 ----------
+
+@Composable
+private fun PortalSection(
+    quote: String?,
+    quoteSource: String?,
+    announcement: String?,
+    rankings: List<top.crazying.forum.data.remote.dto.RankingPostDto>,
+    onOpenPost: (String) -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = YjSpacing.lg),
+        verticalArrangement = Arrangement.spacedBy(YjSpacing.sm),
+    ) {
+        if (!announcement.isNullOrBlank()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(YjDesign.shapes.cardSmall)
+                    .background(YjDesign.colors.primarySoft)
+                    .padding(horizontal = YjSpacing.md, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                YjChip(
+                    text = "公告",
+                    background = YjDesign.colors.primary.copy(alpha = 0.18f),
+                    contentColor = YjDesign.colors.primary,
+                )
+                YjText(
+                    text = announcement,
+                    modifier = Modifier.weight(1f),
+                    style = YjDesign.typography.caption,
+                    color = YjDesign.colors.textSecondary,
+                    maxLines = 2,
+                )
+            }
+        }
+        if (!quote.isNullOrBlank()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(YjDesign.shapes.cardSmall)
+                    .background(YjDesign.colors.surface)
+                    .padding(horizontal = YjSpacing.md, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(3.dp)
+                        .height(36.dp)
+                        .clip(YjDesign.shapes.pill)
+                        .background(YjDesign.colors.primary),
+                )
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    YjText(
+                        text = quote,
+                        style = YjDesign.typography.body,
+                        color = YjDesign.colors.textPrimary,
+                        maxLines = 3,
+                    )
+                    if (!quoteSource.isNullOrBlank()) {
+                        YjText(
+                            text = "— $quoteSource",
+                            style = YjDesign.typography.label,
+                            color = YjDesign.colors.textTertiary,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+        if (rankings.isNotEmpty()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(YjDesign.shapes.cardSmall)
+                    .background(YjDesign.colors.surface)
+                    .padding(horizontal = YjSpacing.md, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                YjText(
+                    text = "热帖榜",
+                    style = YjDesign.typography.label,
+                    color = YjDesign.colors.textTertiary,
+                    maxLines = 1,
+                )
+                rankings.take(5).forEachIndexed { index, item ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(YjDesign.shapes.pill)
+                            .clickable { onOpenPost(item.id) }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        YjText(
+                            text = "${index + 1}",
+                            style = YjDesign.typography.bodyStrong,
+                            color = if (index < 3) YjDesign.colors.primary else YjDesign.colors.textTertiary,
+                            maxLines = 1,
+                        )
+                        YjText(
+                            text = item.title,
+                            modifier = Modifier.weight(1f),
+                            style = YjDesign.typography.body,
+                            color = YjDesign.colors.textSecondary,
+                            maxLines = 1,
+                        )
+                        YjText(
+                            text = formatCount(item.views),
+                            style = YjDesign.typography.label,
+                            color = YjDesign.colors.textTertiary,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------- 论坛 ----------
+
+internal fun LazyListScope.forumSection(
+    state: PostsState,
+    onOpenPost: (String) -> Unit,
+    onRetry: () -> Unit,
+    onLoadMore: () -> Unit,
+) {
+    item(key = "forum-categories") {
+        ForumCategoryBar(
+            selected = state.forumCategory,
+            onSelect = state::selectForumCategory,
+        )
+    }
+    val posts = state.forumPosts
+    when {
+        posts.isEmpty() && state.forumError != null -> item(key = "forum-error") {
+            ErrorBlock(message = state.forumError ?: "加载失败", onRetry = onRetry)
+        }
+
+        posts.isEmpty() && !state.forumLoaded -> item(key = "forum-loading") {
+            LoadingBlock()
+        }
+
+        posts.isEmpty() -> item(key = "forum-empty") {
+            EmptyBlock(text = "这个分类下还没有帖子", onRetry = onRetry)
+        }
+
+        else -> {
+            items(posts, key = { "forum-${it.id}" }) { post ->
+                PostCard(
+                    post = post,
+                    showGuildTag = true,
+                    onMoreClick = {},
+                    modifier = Modifier.padding(horizontal = YjSpacing.lg),
+                    onClick = { onOpenPost(post.id) },
+                )
+            }
+            item(key = "forum-footer") {
+                LoadMoreButton(
+                    text = if (state.forumHasMore) "加载更多" else "没有更多了",
+                    loading = state.forumLoadingMore,
+                    enabled = state.forumHasMore,
+                    onClick = onLoadMore,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ForumCategoryBar(selected: String, onSelect: (String) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = YjSpacing.lg),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        ForumCategories.forEach { category ->
+            val active = category.key == selected
+            Box(
+                modifier = Modifier
+                    .height(34.dp)
+                    .clip(YjDesign.shapes.pill)
+                    .background(if (active) YjDesign.colors.primarySoft else YjDesign.colors.surface)
+                    .clickable(role = androidx.compose.ui.semantics.Role.Tab) { onSelect(category.key) }
+                    .padding(horizontal = 14.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                YjText(
+                    text = category.label,
+                    style = if (active) YjDesign.typography.bodyStrong else YjDesign.typography.body,
+                    color = if (active) YjDesign.colors.primary else YjDesign.colors.textSecondary,
+                    maxLines = 1,
+                )
             }
         }
     }
@@ -76,6 +301,7 @@ internal fun LazyListScope.guildsSection(
     onRetry: () -> Unit,
     onRetryGuild: (String) -> Unit,
     onLoadMoreGuild: (String) -> Unit,
+    onOpenPost: (String) -> Unit,
 ) {
     val sections = state.guildSections
     if (sections.isEmpty()) {
@@ -121,6 +347,7 @@ internal fun LazyListScope.guildsSection(
                         showGuildTag = false,
                         onMoreClick = onMore,
                         modifier = Modifier.padding(horizontal = YjSpacing.lg),
+                        onClick = { onOpenPost(post.id) },
                     )
                 }
                 item(key = "guild-footer-$slug") {
@@ -183,6 +410,7 @@ internal fun LazyListScope.articlesSection(
     state: PostsState,
     onRetry: () -> Unit,
     onLoadMore: () -> Unit,
+    onOpenArticle: (String) -> Unit,
 ) {
     val articles = state.articles
     when {
@@ -203,6 +431,9 @@ internal fun LazyListScope.articlesSection(
                 ArticleCard(
                     article = article,
                     modifier = Modifier.padding(horizontal = YjSpacing.lg),
+                    onClick = {
+                        if (article.type == "article") onOpenArticle(article.id)
+                    },
                 )
             }
             item(key = "articles-footer") {

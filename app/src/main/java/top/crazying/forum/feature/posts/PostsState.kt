@@ -14,6 +14,7 @@ import kotlinx.coroutines.sync.withPermit
 import top.crazying.forum.data.remote.dto.FeedItemDto
 import top.crazying.forum.data.remote.dto.NewspaperIssueDto
 import top.crazying.forum.data.remote.dto.PostItemDto
+import top.crazying.forum.data.remote.dto.RankingPostDto
 import top.crazying.forum.di.AppContainer
 
 /**
@@ -47,6 +48,150 @@ internal class PostsState(
 
     /** 请求代次：刷新/首载会自增，旧请求的结果（尤其加载更多）一律丢弃，避免覆盖新数据。 */
     private var recommendedGeneration = 0
+
+    // ---------- 未读消息 ----------
+
+    var unreadCount by mutableStateOf(0)
+        private set
+    private var unreadLoading = false
+
+    fun refreshUnread() {
+        if (unreadLoading) return
+        unreadLoading = true
+        scope.launch {
+            try {
+                val summary = container.messageRepository.summary()
+                unreadCount = summary.likes + summary.comments + summary.mentions + summary.system + summary.chat
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // 未读角标静默失败，不影响首页浏览
+            } finally {
+                unreadLoading = false
+            }
+        }
+    }
+
+    // ---------- 门户卡片 ----------
+
+    var portalQuote by mutableStateOf<String?>(null)
+        private set
+    var portalQuoteSource by mutableStateOf<String?>(null)
+        private set
+    var announcement by mutableStateOf<String?>(null)
+        private set
+    var rankingPosts by mutableStateOf<List<RankingPostDto>>(emptyList())
+        private set
+    private var portalLoaded = false
+
+    private fun loadPortal() {
+        if (portalLoaded) return
+        portalLoaded = true
+        scope.launch {
+            runCatching { container.siteRepository.dailyQuote() }
+                .onSuccess {
+                    portalQuote = it.text.takeIf { text -> text.isNotBlank() }
+                    portalQuoteSource = it.source.takeIf { source -> source.isNotBlank() }
+                }
+            runCatching { container.siteRepository.siteConfig() }
+                .onSuccess {
+                    val value = it.data?.announcement
+                    if (value?.enabled == true && value.text.isNotBlank()) {
+                        announcement = value.text
+                    }
+                }
+            runCatching { container.feedRepository.rankings(limit = 5) }
+                .onSuccess { rankingPosts = it.data?.posts.orEmpty() }
+        }
+    }
+
+    // ---------- 论坛 ----------
+
+    var forumPosts by mutableStateOf<List<PostItemDto>>(emptyList())
+        private set
+    var forumLoaded by mutableStateOf(false)
+        private set
+    var forumLoading by mutableStateOf(false)
+        private set
+    var forumRefreshing by mutableStateOf(false)
+        private set
+    var forumLoadingMore by mutableStateOf(false)
+        private set
+    var forumHasMore by mutableStateOf(false)
+        private set
+    var forumError by mutableStateOf<String?>(null)
+        private set
+    var forumCategory by mutableStateOf("")
+        private set
+    private var forumPage = 0
+    private var forumGeneration = 0
+
+    fun selectForumCategory(category: String) {
+        if (forumCategory == category) return
+        forumCategory = category
+        loadForum(reset = true)
+    }
+
+    fun loadForum(reset: Boolean = false) {
+        if (forumLoading && !reset) return
+        if (reset) {
+            forumRefreshing = true
+            forumError = null
+        } else {
+            forumLoading = true
+            forumError = null
+        }
+        val generation = ++forumGeneration
+        val category = forumCategory
+        scope.launch {
+            try {
+                val response = container.postRepository.list(page = 1, pageSize = 20, category = category)
+                if (generation == forumGeneration) {
+                    forumPosts = response.posts.distinctBy { it.id }
+                    forumPage = 1
+                    forumHasMore = response.hasMore
+                    forumLoaded = true
+                    forumError = null
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                if (generation == forumGeneration) {
+                    forumError = error.userMessage()
+                    container.toast.error(forumError.orEmpty())
+                }
+            } finally {
+                if (generation == forumGeneration) {
+                    forumLoading = false
+                    forumRefreshing = false
+                }
+            }
+        }
+    }
+
+    fun loadMoreForum() {
+        if (forumLoading || forumRefreshing || forumLoadingMore || !forumHasMore) return
+        forumLoadingMore = true
+        val generation = forumGeneration
+        val next = forumPage + 1
+        scope.launch {
+            try {
+                val response = container.postRepository.list(page = next, pageSize = 20, category = forumCategory)
+                if (generation == forumGeneration) {
+                    val seen = forumPosts.mapTo(HashSet()) { it.id }
+                    forumPosts = forumPosts + response.posts.filter { seen.add(it.id) }
+                    forumPage = next
+                    forumHasMore = response.hasMore
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                container.toast.error(error.userMessage())
+            } finally {
+                forumLoadingMore = false
+            }
+        }
+    }
 
     // ---------- 会馆 ----------
 
@@ -103,6 +248,7 @@ internal class PostsState(
     fun ensureLoaded(tab: PostsTab) {
         when (tab) {
             PostsTab.Recommended -> if (!recommendedLoaded && !recommendedLoading) loadRecommended()
+            PostsTab.Forum -> if (!forumLoaded && !forumLoading) loadForum()
             PostsTab.Guilds -> if (!guildsLoaded && !guildsLoading) loadGuilds()
             PostsTab.Journals -> if (!journalsLoaded && !journalsLoading) loadJournals()
             PostsTab.Articles -> if (!articlesLoaded && !articlesLoading) loadArticles()
@@ -113,6 +259,7 @@ internal class PostsState(
     fun retry(tab: PostsTab) {
         when (tab) {
             PostsTab.Recommended -> loadRecommended()
+            PostsTab.Forum -> loadForum(reset = true)
             PostsTab.Guilds -> loadGuilds()
             PostsTab.Journals -> loadJournals()
             PostsTab.Articles -> loadArticles()
@@ -121,6 +268,7 @@ internal class PostsState(
 
     fun isRefreshing(tab: PostsTab): Boolean = when (tab) {
         PostsTab.Recommended -> recommendedRefreshing
+        PostsTab.Forum -> forumRefreshing
         PostsTab.Guilds -> false
         PostsTab.Journals -> journalsRefreshing
         PostsTab.Articles -> articlesRefreshing
@@ -130,6 +278,7 @@ internal class PostsState(
     fun refresh(tab: PostsTab) {
         when (tab) {
             PostsTab.Recommended -> refreshRecommended()
+            PostsTab.Forum -> loadForum(reset = true)
             PostsTab.Guilds -> Unit
             PostsTab.Journals -> refreshJournals()
             PostsTab.Articles -> refreshArticles()
@@ -140,6 +289,7 @@ internal class PostsState(
 
     private fun loadRecommended() {
         if (recommendedLoading || recommendedRefreshing) return
+        loadPortal()
         recommendedLoading = true
         recommendedError = null
         val generation = ++recommendedGeneration

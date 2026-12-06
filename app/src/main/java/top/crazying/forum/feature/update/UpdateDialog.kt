@@ -76,6 +76,9 @@ fun UpdateDialog(
                     InstallOutcome.Launched -> Unit
                     InstallOutcome.NeedsPermission ->
                         container.toast.warning("请允许「安装未知应用」后再次点击「立即更新」")
+
+                    InstallOutcome.InvalidPackage ->
+                        container.toast.error("安装包校验失败：不是本应用的安装包")
                 }
             } catch (cancelled: CancellationException) {
                 downloading = false

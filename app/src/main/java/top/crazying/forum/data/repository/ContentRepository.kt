@@ -45,8 +45,13 @@ class ContentRepository(private val api: ForumApi) {
         return response
     }
 
-    suspend fun guildPosts(slug: String, page: Int, pageSize: Int = 20): GuildPostsResponse {
-        val response = apiCall { api.guildPosts(slug, page, pageSize) }
+    suspend fun guildPosts(
+        slug: String,
+        page: Int,
+        pageSize: Int = 20,
+        category: String? = null,
+    ): GuildPostsResponse {
+        val response = apiCall { api.guildPosts(slug, page, pageSize, category?.takeIf { it.isNotBlank() }) }
         requireSuccess(response.success, response.message)
         return response
     }
@@ -64,7 +69,9 @@ class ContentRepository(private val api: ForumApi) {
     }
 
     suspend fun joinGuild(slug: String, reason: String): JoinResponse {
-        return apiCall { api.joinGuild(slug, JoinRequestBody(reason)) }
+        val response = apiCall { api.joinGuild(slug, JoinRequestBody(reason)) }
+        requireSuccess(response.success, response.message, response.code)
+        return response
     }
 
     suspend fun cancelJoinGuild(slug: String): BasicResponse {

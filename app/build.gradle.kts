@@ -7,9 +7,12 @@ plugins {
 /** 版本号唯一真相源：appVersionName（CI 用 -P 覆盖）；versionCode 未指定时按 major*10000+minor*100+patch 派生。 */
 val appVersionName: String = providers.gradleProperty("appVersionName").get()
 val baseVersionCode: Int = appVersionName.substringBefore("-").split(".").let { parts ->
-    val major = parts.getOrNull(0)?.toIntOrNull() ?: 0
-    val minor = parts.getOrNull(1)?.toIntOrNull() ?: 0
-    val patch = parts.getOrNull(2)?.toIntOrNull() ?: 0
+    require(parts.size == 3 && parts.all { it.toIntOrNull() != null }) {
+        "appVersionName 必须是 major.minor.patch 格式（当前：$appVersionName）"
+    }
+    val major = parts[0].toInt()
+    val minor = parts[1].toInt()
+    val patch = parts[2].toInt()
     major * 10000 + minor * 100 + patch
 }
 // 预发布版 versionCode 比同名的正式版小 1，保证正式版能覆盖升级；多 beta 需 CI 显式传 -PappVersionCode。
@@ -64,6 +67,9 @@ android {
             buildConfigField("String", "ALTCHA_APP_SECRET", "\"$altchaAppSecret\"")
         }
         release {
+            if (providers.gradleProperty("requireAltchaSecret").isPresent && altchaAppSecret.isBlank()) {
+                throw GradleException("release 构建缺少 -PaltchaAppSecret（必须与生产 ALTCHA_APP_SECRET 一致）")
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -74,6 +80,7 @@ android {
     }
 
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -99,6 +106,8 @@ kotlin {
 }
 
 dependencies {
+    coreLibraryDesugaring(libs.desugar.jdk.libs)
+
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)

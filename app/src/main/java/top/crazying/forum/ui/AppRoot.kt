@@ -27,7 +27,11 @@ import top.crazying.forum.feature.shell.MainShell
 import top.crazying.forum.core.ui.components.YjSpinner
 
 @Composable
-fun AppRoot(container: AppContainer) {
+fun AppRoot(
+    container: AppContainer,
+    deepLinkPostId: String? = null,
+    onDeepLinkConsumed: () -> Unit = {},
+) {
     val theme by container.prefs.themeMode.collectAsState(initial = YjThemeMode.System)
     YjTheme(mode = theme) {
         val termsVersion by container.prefs.termsVersion.collectAsState(initial = null)
@@ -64,7 +68,11 @@ fun AppRoot(container: AppContainer) {
                     },
                 )
 
-                session is SessionState.LoggedIn -> MainShell(container)
+                session is SessionState.LoggedIn -> MainShell(
+                    container = container,
+                    deepLinkPostId = deepLinkPostId,
+                    onDeepLinkConsumed = onDeepLinkConsumed,
+                )
             }
 
             YjToastHost(container.toast, Modifier.align(Alignment.TopCenter))

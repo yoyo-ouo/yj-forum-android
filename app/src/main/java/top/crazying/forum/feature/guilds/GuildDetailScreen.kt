@@ -4,11 +4,13 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -70,6 +73,7 @@ import top.crazying.forum.data.repository.ContentRepository
 import top.crazying.forum.di.AppContainer
 
 private class GuildDetailState {
+    var category by mutableStateOf("")
     var detail by mutableStateOf<GuildDetailResponse?>(null)
     var detailLoading by mutableStateOf(true)
     var detailError by mutableStateOf<String?>(null)
@@ -103,7 +107,7 @@ private suspend fun GuildDetailState.loadPosts(
     if (append) loadingMore = true else postsLoading = true
     postsError = null
     try {
-        val response = repository.guildPosts(slug, page, 20)
+        val response = repository.guildPosts(slug, page, 20, category.takeIf { it.isNotBlank() })
         posts = if (append) posts + response.posts else response.posts
         hasMore = response.hasMore
         this.page = page
@@ -124,6 +128,12 @@ fun GuildDetailScreen(
     onOpenJoin: (String) -> Unit,
     onOpenProgress: (String) -> Unit,
     onOpenReport: (String) -> Unit,
+    onOpenPost: (String) -> Unit = {},
+    onOpenIntro: (String) -> Unit = {},
+    onOpenLeader: (String) -> Unit = {},
+    onOpenMembers: (String) -> Unit = {},
+    onOpenUser: (String) -> Unit = {},
+    onOpenCompose: (String) -> Unit = {},
 ) {
     val colors = YjDesign.colors
     val repository = container.contentRepository
@@ -212,6 +222,20 @@ fun GuildDetailScreen(
                 onOpenProgress = { onOpenProgress(slug) },
                 onShowPending = { pendingDialog = true },
                 onOpenReport = onOpenReport,
+                onOpenPost = onOpenPost,
+                onOpenIntro = onOpenIntro,
+                onOpenLeader = onOpenLeader,
+                onOpenMembers = onOpenMembers,
+                onOpenUser = onOpenUser,
+                onOpenCompose = onOpenCompose,
+                onSelectCategory = { next ->
+                    if (state.category != next) {
+                        state.category = next
+                        state.posts = emptyList()
+                        state.postsLoading = true
+                        scope.launch { state.loadPosts(repository, slug, 1, append = false) }
+                    }
+                },
                 onRetryPosts = { scope.launch { state.loadPosts(repository, slug, 1, append = false) } },
                 onRetryMore = { scope.launch { state.loadPosts(repository, slug, state.page + 1, append = true) } },
             )
@@ -243,6 +267,13 @@ private fun GuildDetailList(
     onOpenProgress: () -> Unit,
     onShowPending: () -> Unit,
     onOpenReport: (String) -> Unit,
+    onOpenPost: (String) -> Unit,
+    onOpenIntro: (String) -> Unit,
+    onOpenLeader: (String) -> Unit,
+    onOpenMembers: (String) -> Unit,
+    onOpenUser: (String) -> Unit,
+    onOpenCompose: (String) -> Unit,
+    onSelectCategory: (String) -> Unit,
     onRetryPosts: () -> Unit,
     onRetryMore: () -> Unit,
 ) {
@@ -253,6 +284,35 @@ private fun GuildDetailList(
         verticalArrangement = Arrangement.spacedBy(YjSpacing.md),
     ) {
         item(key = "hero") { GuildHero(guild = guild) }
+        item(key = "announcements") {
+            val announcements = guild.announcements
+            if (announcements.isNotEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = YjSpacing.lg)
+                        .clip(YjDesign.shapes.card)
+                        .background(YjDesign.colors.surface)
+                        .padding(YjSpacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    YjText(
+                        text = "会馆公告",
+                        style = YjDesign.typography.label,
+                        color = YjDesign.colors.primary,
+                        maxLines = 1,
+                    )
+                    announcements.take(3).forEach { announcement ->
+                        YjText(
+                            text = announcement.content,
+                            style = YjDesign.typography.body,
+                            color = YjDesign.colors.textSecondary,
+                            maxLines = 3,
+                        )
+                    }
+                }
+            }
+        }
         item(key = "join") {
             Box(modifier = Modifier.padding(horizontal = YjSpacing.lg)) {
                 GuildJoinArea(
@@ -266,7 +326,17 @@ private fun GuildDetailList(
         }
         item(key = "leader") {
             Box(modifier = Modifier.padding(horizontal = YjSpacing.lg)) {
-                GuildLeaderBar(guild = guild)
+                GuildLeaderBar(guild = guild, onOpenLeader = { onOpenLeader(guild.slug) })
+            }
+        }
+        item(key = "guild-links") {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = YjSpacing.lg),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                YjTextButton(text = "会馆简介", onClick = { onOpenIntro(guild.slug) })
+                YjTextButton(text = "会馆长", onClick = { onOpenLeader(guild.slug) })
+                YjTextButton(text = "成员", onClick = { onOpenMembers(guild.slug) })
             }
         }
         item(key = "posts-header") {
@@ -274,19 +344,57 @@ private fun GuildDetailList(
                 YjSectionTitle(
                     text = "帖子",
                     trailing = {
-                        YjText(
-                            text = formatCount(guild.postCount),
-                            style = YjDesign.typography.caption,
-                            color = YjDesign.colors.textTertiary,
-                            maxLines = 1,
-                        )
+                        if (myState?.isMember == true) {
+                            YjTextButton(text = "发帖", onClick = { onOpenCompose(guild.slug) })
+                        } else {
+                            YjText(
+                                text = formatCount(guild.postCount),
+                                style = YjDesign.typography.caption,
+                                color = YjDesign.colors.textTertiary,
+                                maxLines = 1,
+                            )
+                        }
                     },
                 )
+                if (myState?.isMember != true) {
+                    YjText(
+                        text = "加入会馆后才能在这里发帖",
+                        style = YjDesign.typography.label,
+                        color = YjDesign.colors.textTertiary,
+                        maxLines = 1,
+                    )
+                }
+                val categories = guild.categories
+                if (categories.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        GuildCategoryChip(
+                            label = "全部",
+                            active = state.category.isBlank(),
+                            onClick = { onSelectCategory("") },
+                        )
+                        categories.forEach { category ->
+                            GuildCategoryChip(
+                                label = category.name,
+                                active = state.category == category.name,
+                                onClick = { onSelectCategory(category.name) },
+                            )
+                        }
+                    }
+                }
             }
         }
         items(items = state.posts) { post ->
             Box(modifier = Modifier.padding(horizontal = YjSpacing.lg)) {
-                GuildPostCard(post = post, onReport = { onOpenReport(post.id) })
+                GuildPostCard(
+                    post = post,
+                    onReport = { onOpenReport(post.id) },
+                    onClick = { onOpenPost(post.id) },
+                )
             }
         }
         item(key = "posts-footer") {
@@ -559,7 +667,7 @@ private fun GuildJoinArea(
 
 /** 馆长条：头像、姓名、称号、馆长 chip、简介；无馆长显示占位。 */
 @Composable
-private fun GuildLeaderBar(guild: GuildDetailDto) {
+private fun GuildLeaderBar(guild: GuildDetailDto, onOpenLeader: () -> Unit = {}) {
     val colors = YjDesign.colors
     val leader = guild.leader
     Column(
@@ -567,6 +675,7 @@ private fun GuildLeaderBar(guild: GuildDetailDto) {
             .fillMaxWidth()
             .clip(YjDesign.shapes.card)
             .background(colors.surface)
+            .clickable(onClick = onOpenLeader)
             .padding(YjSpacing.lg),
         verticalArrangement = Arrangement.spacedBy(YjSpacing.sm),
     ) {
@@ -602,7 +711,7 @@ private fun GuildLeaderBar(guild: GuildDetailDto) {
                         )
                         YjChip(text = "馆长")
                     }
-                    val title = leader.title.ifBlank { guild.leaderTitle.orEmpty() }
+                    val title = leader.title
                     if (title.isNotBlank()) {
                         YjText(
                             text = title,
@@ -626,9 +735,29 @@ private fun GuildLeaderBar(guild: GuildDetailDto) {
     }
 }
 
+@Composable
+private fun GuildCategoryChip(label: String, active: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .height(32.dp)
+            .clip(YjDesign.shapes.pill)
+            .background(if (active) YjDesign.colors.primarySoft else YjDesign.colors.surface)
+            .clickable(role = androidx.compose.ui.semantics.Role.Tab, onClick = onClick)
+            .padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        YjText(
+            text = label,
+            style = if (active) YjDesign.typography.bodyStrong else YjDesign.typography.body,
+            color = if (active) YjDesign.colors.primary else YjDesign.colors.textSecondary,
+            maxLines = 1,
+        )
+    }
+}
+
 /** 会馆帖子卡：标题在头像右侧、摘要全宽靠左、统计靠右、最右三点举报；不显示会馆 tag。 */
 @Composable
-private fun GuildPostCard(post: PostItemDto, onReport: () -> Unit) {
+private fun GuildPostCard(post: PostItemDto, onReport: () -> Unit, onClick: () -> Unit = {}) {
     val colors = YjDesign.colors
     val summary = remember(post.summary) { post.summary.replace(Regex("<[^>]+>"), "").trim() }
     Column(
@@ -636,6 +765,7 @@ private fun GuildPostCard(post: PostItemDto, onReport: () -> Unit) {
             .fillMaxWidth()
             .clip(YjDesign.shapes.card)
             .background(colors.surface)
+            .clickable(onClick = onClick)
             .padding(YjSpacing.lg),
         verticalArrangement = Arrangement.spacedBy(YjSpacing.sm),
     ) {

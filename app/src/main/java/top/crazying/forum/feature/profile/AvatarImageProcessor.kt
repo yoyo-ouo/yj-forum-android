@@ -68,7 +68,7 @@ internal object AvatarImageProcessor {
         val side = minOf(source.width, source.height)
         val left = (source.width - side) / 2
         val top = (source.height - side) / 2
-        val output = Bitmap.createBitmap(TARGET_SIZE, TARGET_SIZE, Bitmap.Config.ARGB_8888)
+        val output = androidx.core.graphics.createBitmap(TARGET_SIZE, TARGET_SIZE, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(output)
         // JPEG 无透明通道：先铺白底，避免透明 PNG 的空白区域被压成黑色。
         canvas.drawColor(android.graphics.Color.WHITE)

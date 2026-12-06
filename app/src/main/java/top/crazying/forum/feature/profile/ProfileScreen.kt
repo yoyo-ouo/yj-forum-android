@@ -46,7 +46,18 @@ import java.time.LocalDate
 
 /** 个人页：顶部账号卡片（头像/前缀/灵力/签到/三列统计）+ 功能入口。 */
 @Composable
-fun ProfileScreen(container: AppContainer, onOpenSettings: () -> Unit) {
+fun ProfileScreen(
+    container: AppContainer,
+    onOpenSettings: () -> Unit,
+    onOpenMessages: () -> Unit = {},
+    onOpenMyProfile: (String) -> Unit = {},
+    onOpenCharacters: () -> Unit = {},
+    onOpenFeedback: () -> Unit = {},
+    onOpenGuides: () -> Unit = {},
+    onOpenChangelogs: () -> Unit = {},
+    onOpenSubmissions: () -> Unit = {},
+    onOpenSecurity: () -> Unit = {},
+) {
     val session by container.authRepository.state.collectAsState()
     val user = (session as? SessionState.LoggedIn)?.user
 
@@ -67,9 +78,46 @@ fun ProfileScreen(container: AppContainer, onOpenSettings: () -> Unit) {
         ProfileCard(container = container, user = user)
         ProfileMenuGroup {
             ProfileMenuRow(
-                title = "论坛指南",
+                title = "我的主页",
+                icon = YjIconType.Profile,
+                onClick = { onOpenMyProfile(user.id) },
+            )
+            ProfileMenuRow(
+                title = "消息中心",
+                icon = YjIconType.Mail,
+                onClick = onOpenMessages,
+            )
+            ProfileMenuRow(
+                title = "我的角色设定",
+                icon = YjIconType.Post,
+                onClick = onOpenCharacters,
+            )
+            ProfileMenuRow(
+                title = "我的投稿",
                 icon = YjIconType.Journal,
-                onClick = { container.toast.warning("敬请期待") },
+                onClick = onOpenSubmissions,
+            )
+        }
+        ProfileMenuGroup {
+            ProfileMenuRow(
+                title = "论坛指南",
+                icon = YjIconType.Search,
+                onClick = onOpenGuides,
+            )
+            ProfileMenuRow(
+                title = "更新日志",
+                icon = YjIconType.Calendar,
+                onClick = onOpenChangelogs,
+            )
+            ProfileMenuRow(
+                title = "问题反馈",
+                icon = YjIconType.Flag,
+                onClick = onOpenFeedback,
+            )
+            ProfileMenuRow(
+                title = "账号安全",
+                icon = YjIconType.Lock,
+                onClick = onOpenSecurity,
             )
             ProfileMenuRow(
                 title = "设置",

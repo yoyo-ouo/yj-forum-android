@@ -139,13 +139,6 @@ data class UserProfileResponse(
 )
 
 @Serializable
-data class CommentsTotalResponse(
-    val success: Boolean = false,
-    val total: Int = 0,
-    val message: String? = null,
-)
-
-@Serializable
 data class SignInData(
     val spirit: Int = 0,
     @SerialName("last_sign_in") val lastSignIn: String = "",

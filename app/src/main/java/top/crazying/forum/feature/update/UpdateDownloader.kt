@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
+import androidx.core.net.toUri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,6 +32,9 @@ enum class InstallOutcome {
 
     /** 缺少「安装未知应用」授权，已跳转系统设置页。 */
     NeedsPermission,
+
+    /** 安装包包名与当前应用不一致，已拒绝安装。 */
+    InvalidPackage,
 }
 
 /**
@@ -136,6 +140,11 @@ class UpdateInstaller(private val context: Context) {
 
     fun install(file: File): InstallOutcome {
         val app = context.applicationContext
+        val expectedPackage = app.packageName.removeSuffix(".debug")
+        val archive = app.packageManager.getPackageArchiveInfo(file.absolutePath, 0)
+        if (archive?.packageName != expectedPackage) {
+            return InstallOutcome.InvalidPackage
+        }
         val uri = FileProvider.getUriForFile(app, "${BuildConfig.APPLICATION_ID}.fileprovider", file)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !app.packageManager.canRequestPackageInstalls()) {
@@ -156,7 +165,18 @@ class UpdateInstaller(private val context: Context) {
     }
 
     private fun openUnknownSourcesSettings(app: Context) {
-        val packageUri = Uri.parse("package:${app.packageName}")
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            try {
+                app.startActivity(
+                    Intent(Settings.ACTION_SECURITY_SETTINGS)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            } catch (_: Exception) {
+                // 系统设置不可用时忽略
+            }
+            return
+        }
+        val packageUri = "package:${app.packageName}".toUri()
         val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, packageUri)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         try {
@@ -213,5 +233,5 @@ private fun sha256(file: File): String {
             digest.update(buffer, 0, count)
         }
     }
-    return digest.digest().joinToString("") { byte -> "%02x".format(byte) }
+    return digest.digest().joinToString("") { byte -> String.format(java.util.Locale.ROOT, "%02x", byte) }
 }

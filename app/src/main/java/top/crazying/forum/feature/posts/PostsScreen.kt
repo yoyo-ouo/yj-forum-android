@@ -66,10 +66,15 @@ import top.crazying.forum.di.AppContainer
 @Composable
 fun PostsScreen(
     container: AppContainer,
+    onOpenPost: (String) -> Unit,
     onOpenGuild: (String) -> Unit,
     onOpenJournal: (Long) -> Unit,
+    onOpenArticle: (String) -> Unit,
     onOpenReport: (String) -> Unit,
     onOpenFunctionNav: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onOpenMessages: () -> Unit,
+    onOpenUser: (String) -> Unit,
 ) {
     val colors = YjDesign.colors
     val session by container.authRepository.state.collectAsState()
@@ -82,18 +87,26 @@ fun PostsScreen(
     LaunchedEffect(tab) {
         listState.scrollToItem(0)
         state.ensureLoaded(tab)
+        state.refreshUnread()
     }
 
     // 推荐：用 snapshotFlow 监听最后一个可见项，接近底部（最后 3 项）时自动补 20 条。
     LaunchedEffect(listState, tab) {
-        if (tab != PostsTab.Recommended) return@LaunchedEffect
+        if (tab != PostsTab.Recommended && tab != PostsTab.Forum) return@LaunchedEffect
         snapshotFlow {
             val info = listState.layoutInfo
             info.visibleItemsInfo.lastOrNull()?.index ?: -1
         }.collect { lastVisible ->
-            val total = state.recommendedPosts.size
-            if (total > 0 && lastVisible >= total - 1) {
-                state.loadMoreRecommended()
+            if (tab == PostsTab.Recommended) {
+                val total = state.recommendedPosts.size
+                if (total > 0 && lastVisible >= total - 1) {
+                    state.loadMoreRecommended()
+                }
+            } else {
+                val total = state.forumPosts.size
+                if (total > 0 && lastVisible >= total + 1) {
+                    state.loadMoreForum()
+                }
             }
         }
     }
@@ -119,6 +132,11 @@ fun PostsScreen(
                 onOpenFunctionNav = onOpenFunctionNav,
                 onMore = { sheetPost = it },
                 onOpenJournal = onOpenJournal,
+                onOpenPost = onOpenPost,
+                onOpenArticle = onOpenArticle,
+                onOpenSearch = onOpenSearch,
+                onOpenMessages = onOpenMessages,
+                onOpenUser = onOpenUser,
             )
         } else {
             YjPullRefresh(
@@ -135,6 +153,11 @@ fun PostsScreen(
                     onOpenFunctionNav = onOpenFunctionNav,
                     onMore = { sheetPost = it },
                     onOpenJournal = onOpenJournal,
+                    onOpenPost = onOpenPost,
+                    onOpenArticle = onOpenArticle,
+                    onOpenSearch = onOpenSearch,
+                    onOpenMessages = onOpenMessages,
+                    onOpenUser = onOpenUser,
                 )
             }
         }
@@ -165,6 +188,11 @@ private fun PostsList(
     onOpenFunctionNav: () -> Unit,
     onMore: (PostItemDto) -> Unit,
     onOpenJournal: (Long) -> Unit,
+    onOpenPost: (String) -> Unit,
+    onOpenArticle: (String) -> Unit,
+    onOpenSearch: () -> Unit,
+    onOpenMessages: () -> Unit,
+    onOpenUser: (String) -> Unit,
 ) {
     LazyColumn(
         state = listState,
@@ -172,7 +200,15 @@ private fun PostsList(
         contentPadding = PaddingValues(bottom = bottomPadding),
         verticalArrangement = Arrangement.spacedBy(YjSpacing.md),
     ) {
-        item(key = "posts-top-bar") { PostsTopBar(session = session) }
+        item(key = "posts-top-bar") {
+            PostsTopBar(
+                session = session,
+                onOpenSearch = onOpenSearch,
+                onOpenMessages = onOpenMessages,
+                onOpenUser = onOpenUser,
+                unreadCount = state.unreadCount,
+            )
+        }
         stickyHeader(key = "posts-tab-bar") {
             PostsTabBar(
                 selected = tab,
@@ -185,6 +221,14 @@ private fun PostsList(
                 state = state,
                 onMore = onMore,
                 onRetry = { state.retry(PostsTab.Recommended) },
+                onOpenPost = onOpenPost,
+            )
+
+            PostsTab.Forum -> forumSection(
+                state = state,
+                onOpenPost = onOpenPost,
+                onRetry = { state.retry(PostsTab.Forum) },
+                onLoadMore = { state.loadMoreForum() },
             )
 
             PostsTab.Guilds -> guildsSection(
@@ -193,6 +237,7 @@ private fun PostsList(
                 onRetry = { state.retry(PostsTab.Guilds) },
                 onRetryGuild = { state.retryGuild(it) },
                 onLoadMoreGuild = { state.loadMoreGuild(it) },
+                onOpenPost = onOpenPost,
             )
 
             PostsTab.Journals -> journalsSection(
@@ -206,13 +251,20 @@ private fun PostsList(
                 state = state,
                 onRetry = { state.retry(PostsTab.Articles) },
                 onLoadMore = { state.loadMoreArticles() },
+                onOpenArticle = onOpenArticle,
             )
         }
     }
 }
 
 @Composable
-private fun PostsTopBar(session: SessionState) {
+private fun PostsTopBar(
+    session: SessionState,
+    onOpenSearch: () -> Unit,
+    onOpenMessages: () -> Unit,
+    onOpenUser: (String) -> Unit,
+    unreadCount: Int,
+) {
     val colors = YjDesign.colors
     val user = (session as? SessionState.LoggedIn)?.user
     Row(
@@ -222,18 +274,27 @@ private fun PostsTopBar(session: SessionState) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(YjSpacing.sm),
     ) {
-        YjAvatar(
-            url = resolveMediaUrl(user?.avatar),
-            name = user?.name,
-            size = 36.dp,
-        )
-        // 搜索框与邮件图标严格不响应点击：纯展示，不挂 clickable。
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(androidx.compose.foundation.shape.CircleShape)
+                .clickable(role = androidx.compose.ui.semantics.Role.Button) {
+                    user?.id?.takeIf { it.isNotBlank() }?.let(onOpenUser)
+                },
+        ) {
+            YjAvatar(
+                url = resolveMediaUrl(user?.avatar),
+                name = user?.name,
+                size = 36.dp,
+            )
+        }
         Row(
             modifier = Modifier
                 .weight(1f)
                 .height(38.dp)
                 .clip(YjDesign.shapes.pill)
                 .background(colors.surfaceInput)
+                .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onOpenSearch)
                 .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -246,8 +307,22 @@ private fun PostsTopBar(session: SessionState) {
                 maxLines = 1,
             )
         }
-        Box(modifier = Modifier.size(36.dp), contentAlignment = Alignment.Center) {
-            YjIcon(type = YjIconType.Mail, size = 21.dp, color = colors.textSecondary)
+        Box(contentAlignment = Alignment.TopEnd) {
+            YjIconButton(
+                type = YjIconType.Mail,
+                onClick = onOpenMessages,
+                contentDescription = "消息",
+                tint = colors.textSecondary,
+            )
+            if (unreadCount > 0) {
+                Box(
+                    modifier = Modifier
+                        .padding(top = 8.dp, end = 6.dp)
+                        .size(8.dp)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(colors.danger),
+                )
+            }
         }
     }
 }
@@ -298,7 +373,7 @@ private fun PostsTabItem(tab: PostsTab, active: Boolean, onSelect: () -> Unit) {
                 role = Role.Tab,
                 onClick = onSelect,
             )
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = 10.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         YjText(

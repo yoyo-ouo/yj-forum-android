@@ -435,7 +435,13 @@ fun YjSpinner(
         ),
         label = "yj-spinner-angle",
     )
-    androidx.compose.foundation.Canvas(modifier = modifier.size(size)) {
+    androidx.compose.foundation.Canvas(
+        modifier = modifier
+            .size(size)
+            .semantics {
+                if (contentDescription != null) this.contentDescription = contentDescription
+            },
+    ) {
         drawArc(
             color = color,
             startAngle = angle,

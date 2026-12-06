@@ -21,6 +21,7 @@ enum class YjIconType {
     Search, Mail, Back, Menu, Plus, Post, Guild, Journal, Profile, Dots,
     Eye, Like, Comment, Flag, Check, Close, ChevronRight, ChevronDown,
     Sun, Moon, System, Download, External, Calendar, Clock, Edit, Logout, Lock,
+    Bookmark, Share, World, Send, Image,
 }
 
 @Composable
@@ -196,6 +197,44 @@ fun YjIcon(
                 drawLine(color, p(11f, 12f), p(20f, 12f), strokeWidth.toPx(), StrokeCap.Round)
                 drawLine(color, p(16f, 8f), p(20f, 12f), strokeWidth.toPx(), StrokeCap.Round)
                 drawLine(color, p(20f, 12f), p(16f, 16f), strokeWidth.toPx(), StrokeCap.Round)
+            }
+            YjIconType.Bookmark -> {
+                val path = Path().apply {
+                    moveTo(6f * s, 4f * s); lineTo(18f * s, 4f * s); lineTo(18f * s, 20f * s)
+                    lineTo(12f * s, 15.5f * s); lineTo(6f * s, 20f * s); close()
+                }
+                drawPath(path, color, style = stroke)
+            }
+            YjIconType.Share -> {
+                drawCircle(color, 2.4f * s, p(18f, 5.5f), style = stroke)
+                drawCircle(color, 2.4f * s, p(6f, 12f), style = stroke)
+                drawCircle(color, 2.4f * s, p(18f, 18.5f), style = stroke)
+                drawLine(color, p(8.2f, 10.8f), p(15.8f, 6.7f), strokeWidth.toPx(), StrokeCap.Round)
+                drawLine(color, p(8.2f, 13.2f), p(15.8f, 17.3f), strokeWidth.toPx(), StrokeCap.Round)
+            }
+            YjIconType.World -> {
+                drawCircle(color, 8.5f * s, p(12f, 12f), style = stroke)
+                drawOval(color, topLeft = p(7f, 3.5f), size = Size(10f * s, 17f * s), style = stroke)
+                drawLine(color, p(3.5f, 12f), p(20.5f, 12f), strokeWidth.toPx(), StrokeCap.Round)
+                drawLine(color, p(4.8f, 7.5f), p(19.2f, 7.5f), strokeWidth.toPx(), StrokeCap.Round)
+                drawLine(color, p(4.8f, 16.5f), p(19.2f, 16.5f), strokeWidth.toPx(), StrokeCap.Round)
+            }
+            YjIconType.Send -> {
+                val path = Path().apply {
+                    moveTo(3.5f * s, 12f * s); lineTo(20.5f * s, 4f * s); lineTo(14f * s, 20f * s)
+                    lineTo(11.2f * s, 13.6f * s); close()
+                }
+                drawPath(path, color, style = stroke)
+                drawLine(color, p(11.2f, 13.6f), p(20.5f, 4f), strokeWidth.toPx(), StrokeCap.Round)
+            }
+            YjIconType.Image -> {
+                drawRoundRect(color, topLeft = p(3.5f, 5f), size = Size(17f * s, 14f * s), cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.5f * s), style = stroke)
+                drawCircle(color, 1.8f * s, p(9f, 9.5f), style = stroke)
+                val path = Path().apply {
+                    moveTo(4.5f * s, 17f * s); lineTo(9.5f * s, 12.5f * s); lineTo(13f * s, 15.5f * s)
+                    lineTo(16f * s, 12.5f * s); lineTo(19.5f * s, 16f * s)
+                }
+                drawPath(path, color, style = stroke)
             }
         }
     }

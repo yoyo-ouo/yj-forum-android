@@ -1,6 +1,7 @@
 package top.crazying.forum.core.net
 
 import android.content.Context
+import androidx.core.content.edit
 import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.HttpUrl
@@ -9,36 +10,48 @@ import okhttp3.Response
 
 /** 同步持久化 Cookie：服务端用 HttpOnly forum_session，重启后仍保持登录。 */
 class PersistentCookieJar(context: Context) : CookieJar {
-    private val prefs = context.applicationContext.getSharedPreferences("yj_cookies", Context.MODE_PRIVATE)
+    private val appContext = context.applicationContext
+    private val prefs by lazy { appContext.getSharedPreferences("yj_cookies", Context.MODE_PRIVATE) }
+    private val lock = Any()
     private val raw = linkedSetOf<String>()
+    private var loaded = false
 
-    init {
+    private fun ensureLoaded() {
+        if (loaded) return
         prefs.getStringSet(KEY, emptySet())?.let { raw.addAll(it) }
+        loaded = true
     }
 
     @Suppress("DEPRECATION")
-    override fun loadForRequest(url: HttpUrl): List<Cookie> {
-        return raw.mapNotNull { value -> Cookie.parse(url, value) }.filter { it.matches(url) }
+    override fun loadForRequest(url: HttpUrl): List<Cookie> = synchronized(lock) {
+        ensureLoaded()
+        raw.mapNotNull { value -> Cookie.parse(url, value) }.filter { it.matches(url) }
     }
 
     @Suppress("DEPRECATION")
     override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
-        for (cookie in cookies) {
-            val iterator = raw.iterator()
-            while (iterator.hasNext()) {
-                val existing = Cookie.parse(url, iterator.next()) ?: continue
-                if (existing.name == cookie.name && existing.domain == cookie.domain && existing.path == cookie.path) {
-                    iterator.remove()
+        synchronized(lock) {
+            ensureLoaded()
+            for (cookie in cookies) {
+                val iterator = raw.iterator()
+                while (iterator.hasNext()) {
+                    val existing = Cookie.parse(url, iterator.next()) ?: continue
+                    if (existing.name == cookie.name && existing.domain == cookie.domain && existing.path == cookie.path) {
+                        iterator.remove()
+                    }
                 }
+                raw.add(cookie.toString())
             }
-            raw.add(cookie.toString())
+            prefs.edit { putStringSet(KEY, HashSet(raw)) }
         }
-        prefs.edit().putStringSet(KEY, HashSet(raw)).apply()
     }
 
     fun clear() {
-        raw.clear()
-        prefs.edit().remove(KEY).apply()
+        synchronized(lock) {
+            ensureLoaded()
+            raw.clear()
+            prefs.edit { remove(KEY) }
+        }
     }
 
     private companion object {

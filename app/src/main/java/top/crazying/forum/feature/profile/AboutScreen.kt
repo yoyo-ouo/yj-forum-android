@@ -43,6 +43,8 @@ import top.crazying.forum.core.ui.theme.YjSpacing
 import top.crazying.forum.di.AppContainer
 
 private const val GITHUB_URL = "https://github.com/yoyo-ouo/yj-forum-android"
+private const val TERMS_URL = "https://www.yjlt.top/terms"
+private const val PRIVACY_URL = "https://www.yjlt.top/privacy"
 
 /** 关于页：版本信息、服务器连接状态、开发者与声明。 */
 @Composable
@@ -171,6 +173,27 @@ fun AboutScreen(container: AppContainer, onBack: () -> Unit) {
                     enabled = !checking,
                     loading = checking,
                     variant = YjButtonVariant.Secondary,
+                )
+            }
+
+            ProfileMenuGroup {
+                ProfileMenuRow(
+                    title = "服务条款",
+                    icon = YjIconType.Journal,
+                    onClick = {
+                        if (!openExternalUrl(context, TERMS_URL)) {
+                            container.toast.error("未找到可打开链接的应用")
+                        }
+                    },
+                )
+                ProfileMenuRow(
+                    title = "隐私政策",
+                    icon = YjIconType.Lock,
+                    onClick = {
+                        if (!openExternalUrl(context, PRIVACY_URL)) {
+                            container.toast.error("未找到可打开链接的应用")
+                        }
+                    },
                 )
             }
 

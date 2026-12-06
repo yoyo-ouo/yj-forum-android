@@ -3,8 +3,8 @@ package top.crazying.forum.feature.profile
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.Canvas
+import androidx.core.net.toUri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -290,7 +290,7 @@ internal fun codePointLength(text: String): Int = text.codePointCount(0, text.le
 /** 用系统浏览器打开外部链接；无可用应用时返回 false。 */
 internal fun openExternalUrl(context: Context, url: String): Boolean {
     return try {
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
         true
     } catch (_: ActivityNotFoundException) {
         false

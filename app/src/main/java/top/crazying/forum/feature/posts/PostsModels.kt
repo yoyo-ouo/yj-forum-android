@@ -6,10 +6,23 @@ import top.crazying.forum.data.remote.dto.PostItemDto
 /** 帖子一级页的四个子页签；切换只换同一 LazyColumn 里的 items。 */
 internal enum class PostsTab(val label: String) {
     Recommended("推荐"),
+    Forum("论坛"),
     Guilds("会馆"),
     Journals("期刊"),
     Articles("文章"),
 }
+
+/** 公共空间帖子分类（与服务端 key 一致）。 */
+internal data class ForumCategory(val key: String, val label: String)
+
+internal val ForumCategories = listOf(
+    ForumCategory("", "全部"),
+    ForumCategory("general", "综合"),
+    ForumCategory("talk", "闲聊"),
+    ForumCategory("question", "求助"),
+    ForumCategory("share", "分享"),
+    ForumCategory("creative", "创作"),
+)
 
 /** 会馆子页里每个会馆独占一个区块，各自维护加载与分页状态。 */
 internal data class GuildSectionUi(

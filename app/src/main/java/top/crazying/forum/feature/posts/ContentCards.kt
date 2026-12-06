@@ -136,6 +136,7 @@ private fun JournalCover(issue: NewspaperIssueDto) {
 internal fun ArticleCard(
     article: FeedItemDto,
     modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
 ) {
     val colors = YjDesign.colors
     val author = article.author?.name?.takeIf { it.isNotBlank() }
@@ -145,6 +146,7 @@ internal fun ArticleCard(
             .fillMaxWidth()
             .clip(YjDesign.shapes.card)
             .background(colors.surface)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(YjSpacing.lg),
         horizontalArrangement = Arrangement.spacedBy(YjSpacing.md),
     ) {

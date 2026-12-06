@@ -69,7 +69,6 @@ data class GuildDetailDto(
     @SerialName("logo_file_id") val logoFileId: String? = null,
     @SerialName("leader_user_id") val leaderUserId: String? = null,
     @SerialName("leader_bio") val leaderBio: String = "",
-    @SerialName("leader_title") val leaderTitle: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
     @SerialName("updated_at") val updatedAt: String? = null,
     val leader: GuildLeaderDto? = null,
